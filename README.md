@@ -1,28 +1,19 @@
-# CNS Reverse Outfits — Outfit Colours 0.4.12
+# CNS – Reverse Outfits 0.5.1
 
-Source and build instructions for reviewing the **Outfit Colours Preparer 0.4.12** download on Nexus Mods. The tool prepares alternate colour versions of installed custom Stellar Blade CNS outfits and creates a separate installer. Original choices remain available.
+This source snapshot accompanies the Windows x64 Outfit Colours Preparer. See [the player guide](app/Assets/README.md) for installation, migration and colour controls.
 
-This snapshot fixes scans, packaging and installation stopping on unreadable headers in unrelated installed containers. Such files are reported, their filename chunk reservations are retained, and generated packages remain strictly validated. Malformed CNS rows no longer hide later valid outfits. The process-only script-policy fix from 0.4.11 is retained. Earlier public source snapshots remain in repository history. It includes the complete C# sources of both custom executables, their icon, the shipped Python/PowerShell/Lua scripts, and the vendored serializer source with its licence. It excludes personal settings, logs, test outputs, game/outfit files and development history.
+Version 0.5.1 recognises SB UE4SS 1.3 and the inspected Stellar Blade UE4SS 4.0.0 files. It retains the black conversion and **Rebuild saved**. CNS 3.1.0 uses separate companion outfit definitions under `~mods/OutfitReversalPrepared`. CNS 2.2 uses the existing checked Lua helper. The original source outfit remains installed in both cases. Native accessory linking and in-game appearance are outside the verified scope.
 
-## For reviewers
+## Review and build
 
-- **[Build instructions](BUILDING.md)** — compile both EXEs on Windows; optionally assemble a runnable copy using the unchanged 0.4.12 download as the dependency/data bundle.
-- **[Review guide](review/NEXUS-REVIEW.md)** — entry points, file access, installation behaviour and first-run network activity.
-- **[Dependencies](THIRD-PARTY.md)** — upstream source links, pinned versions and licences.
-- **[Source manifest](review/SourceManifest.json)** — source checksums and the SHA256 of the reviewed download.
-- **[Verification results](review/VERIFICATION.md)** — what was checked and its limits.
-- **[End-user instructions](app/Assets/README.md)** — instructions shipped in the original download.
+- [Build instructions](BUILDING.md) explain the two launchers and the optional runnable build.
+- [Review guide](review/NEXUS-REVIEW.md) describes the file changes and the first-use asset reader.
+- [Verification](review/VERIFICATION.md) lists checks and limitations.
+- [Manifest](review/SourceManifest.json) lists the source and distribution checksums.
+- [Third-party components](THIRD-PARTY.md) lists dependencies, upstream sources and permissions.
 
-The original release archive is `Outfit-Colours-Preparer-0.4.12.zip` (142,333,770 bytes), SHA256:
-
-```text
-941114b8ef844bb4f7fd5d5bca1349d70902c0c877cbf5ee06bbfff2e97ebce4
-```
-
-The source repository does not contain the large third-party runtimes or compiled game-format data. Both of our EXEs can be compiled without those files. See BUILDING.md for the distinction between compiling the application and assembling a runnable distribution.
+The accompanying player archive is `CNS-Reverse-Outfits-0.5.1.zip`. Its SHA-256 is `260193e50d8fa8f7d9aa95f6a1d957f9cac5a83d0099a3b9771039c5848c0374`.
 
 ## Permissions
 
-Source is provided for inspection and personal builds. No general open-source licence is granted for original project code or artwork by publishing this repository. Reuse permissions remain those stated by the author on the mod page. Third-party components retain their own licences and notices. See [LICENSING.md](LICENSING.md).
-
-Development was assisted by OpenAI Codex. The application icon was created using image generation and supplied for use in this project.
+Source is available for inspection and personal builds, subject to [the original permissions](LICENSING.md). Third-party licences and notices remain in effect. Development was assisted by OpenAI Codex. The application icon was created using image generation and supplied for use in this project.

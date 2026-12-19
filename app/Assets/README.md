@@ -1,138 +1,79 @@
-# Outfit Colours 0.4.12
+# CNS – Reverse Outfits 0.5.1
 
-Prepare alternate colours for your installed custom CNS outfits, then select them
-alongside the originals in the game's nanosuit menu.
+Create reversed, black or white versions of custom EVE body outfits. The original outfit stays available. This Windows x64 build targets Stellar Blade PC and includes a new, experimental integration for CNS 3.1.0.
 
-## Requirements
+## Upgrade from an earlier release
 
-- Windows x64 and Stellar Blade PC.
-- [Custom Nanosuit System 2.2](https://www.nexusmods.com/stellarblade/mods/1496).
-- [Stellar Blade UE4SS â€” SB UE4SS 1.3](https://www.nexusmods.com/stellarblade/mods/2952).
-- Installed custom CNS outfits, with their `.dekcns.json` definitions and packages.
+1. Close Stellar Blade. Extract the complete ZIP into a fresh folder outside the game. Keep `OutfitColoursPreparer.exe` next to `Assets`.
+2. Run the preparer. In **Settings**, choose the Stellar Blade folder that contains `SB`. Click **1. Scan outfits**.
+3. Click **Rebuild saved** to package your existing colours for the current CNS version. It uses all matching saved versions and ignores the current colour settings and checkboxes. Missing, changed or duplicate source outfits stay in the local library but are excluded from this build.
+4. After the rebuild succeeds, click **4. Install prepared**. The installer checks the files and backs up the previous generated output.
+5. On DNA, open CNS and search for **[Colours]**. Choose the companion outfit and use its arrows to cycle through original and converted versions. On CNS 2.2, use the arrows on the original outfit.
 
-The inspected CNS 2.2 Fix 1.4 script is also supported. Script compatibility is
-checked before preparing an installer; unrecognized CNS edits are not overwritten.
-Use the Stellar Blade-specific UE4SS release linked above. A generic UE4SS 3.x/beta
-version label does not identify a newer Stellar Blade loader release.
+Rebuild saved needs your preparation library. If it is unavailable, follow the new-outfit steps. After changing CNS versions, discard any old installer you copied elsewhere. Rebuild with the current version before installing again.
 
-Python, image libraries, PowerShell and the tested game mapping are included.
-You do not need to install Python separately. The first preparation needs internet
-access to download the pinned asset reader and compression codecs to a local cache.
-The bundled mapping is selected automatically; other game builds may need their
-own matching mapping in Settings.
+## Make a new version
 
-## Start here
+1. Scan and select one or more outfits. Start with one when testing a new outfit or game update.
+2. Select the colour mode and protections. **To keep earlier colours on the selected outfits**, open Advanced, tick **Enable advanced settings** and tick **Keep previous colour versions of selected outfits**. With this off, fresh successful preparations replace earlier colours on the selected outfits. Unchecked outfits keep their saved versions.
+3. Click **3. Prepare selected**. Wait for successful completion. This builds files outside the game.
+4. To add more versions, change the settings and repeat with **Keep previous** enabled. Install once after the last preparation. Keep the game closed during installation.
+5. Use **4. Install prepared**. In the game, compare the original with every new variant. Check skin, seams, controls, accessories and switching back to the original before saving a preset.
 
-1. Extract the entire download to a folder of your choice. Keep
-   `OutfitColoursPreparer.exe` beside its `Assets` folder. Run the EXE from there.
-2. Open Settings and confirm the Stellar Blade installation folder containing
-   `SB`. A single detected Steam installation is selected automatically.
-3. Click **1. Scan outfits**. Search and select the custom outfits you want to edit.
-   The standard BS outfit catalogue is excluded. Dependency advice appears only
-   when an installation needs attention.
-4. Choose your colours, then click **3. Prepare selected**. Wait for the green
-   **PREPARATION COMPLETE** message. This step does not modify the installed game.
-5. Close the game, then click **4. Install prepared**. The installer uses the saved
-   game folder, verifies its payload and backs up affected installed files.
-6. Start Stellar Blade. Use CNS's outfit-selection arrows to choose the added
-   colour version. The original outfit choice remains available.
+## Colour modes
 
-**Open output** opens the installer assets folder. A separate
-`InstallPrepared.exe` is also available one folder above it; keep that EXE beside
-its own `Assets` folder if you move the installer.
+| Mode | Result |
+| --- | --- |
+| Reverse colours | Complements colours and normally reverses lightness. Disable lightness inversion to keep the original shading direction. |
+| Convert all to black | Creates neutral dark shades. Highlights, seams and folds stay visible. The darkest source black stays black. |
+| Convert all to white | Creates pale shades while keeping texture detail. |
 
-## Colour options
+Black mode uses up to 55 shades before game compression. A surface can look lighter or tinted under different lighting, shaders, reflections or CNS controls. For a neutral comparison, use a white multiplier (1, 1, 1) on an existing tint control. The tool leaves normal maps, roughness and texture alpha alone.
 
-- **Reverse colours:** changes colours to their opposites, including lightness by
-  default. Check **Disable lightness inversion** to keep the original lightness.
-- **Convert all to white:** creates pale shades while retaining texture detail.
-- **Preserve skin-like texture colours:** protects likely skin within mixed
-  clothing/skin textures. Recognized dedicated skin assets are excluded separately.
-  If clothing barely changes, try lowering the advanced strength or preparing
-  again with this filter unchecked.
-- **Retain red / Retain gold:** keeps those colours instead of converting them.
+- **Preserve skin-like texture colours** protects likely skin on mixed textures. It can also retain tan or peach clothing. Dedicated skin materials are excluded separately. The filter cannot identify every skin pixel.
+- **Retain red** and **Retain gold** protect those colours in all three modes. Turn them off for an all-black fabric result. Skin protection remains independent.
+- Advanced strengths default to 50. Higher values widen protection. Zero switches that filter off. At 100, strong skin evidence can preserve an entire mixed material.
+- **Reverse red and blue** only applies to Reverse. Retaining red takes priority.
 
-Open Advanced settings and check **Enable advanced settings** to apply its values.
-Skin, red and gold strengths use 50 as standard. Higher values protect a wider
-range. At skin strength 100, strong skin evidence can preserve an entire material,
-including clothing that shares it. Zero disables the extra skin-like colour
-filter; recognized dedicated skin assets remain excluded.
+## Requirements and differences
 
-**Reverse red and blue** makes red become blue and blue become red in Reverse
-colours mode. Retained colours take priority, so leave Retain red off when you
-want red to become blue.
+Use [Custom Nanosuit System](https://www.nexusmods.com/stellarblade/mods/1496?tab=files) and installed custom outfits with their original packages and definitions.
 
-## Keep several colour versions
+| Setup | How the preparer works |
+| --- | --- |
+| CNS 3.1.0, DNA beta | Uses separate CNS definitions. No Lua helper, DLL patches or UE4SS requirement. Disable the old UE4SS DekCNS if it is still active. Other UE4SS mods can stay installed. |
+| CNS 2.2, UE4SS | Uses the original checked Lua integration. Includes support for the inspected Fix 1.4 and recognized earlier helper revisions. Use one matching loader from the list below. Unrecognized scripts are refused. |
 
-Enable **Keep previous colour versions of selected outfits** under Advanced
-settings. Prepare the outfit, change settings, then prepare it again. You can
-prepare several versions before installing; only the final combined output needs
-to be installed. One preparation run uses one settings combination.
+The preparer recognises [SB UE4SS 1.3](https://www.nexusmods.com/stellarblade/mods/2952?tab=files) and the tested [UE4SS 4.0.0 installation](https://www.nexusmods.com/stellarblade/mods/4200?tab=files) on Stellar Blade build 26123051. Check the game build when choosing a download. Use one UE4SS release at a time. Avoid mixing loader DLLs and helper scripts across releases. A newer or customised set can trigger an unverified warning. Check the files before changing versions.
 
-With Keep previous off, a new preparation replaces the selected outfit's earlier
-saved colour versions. Previously prepared, unchecked outfits retain their saved
-versions and settings. Unprepared outfits do not receive generated choices.
+For **DNA**, UE4SS is optional. If your 0.5.0 DNA colours are already installed, changing UE4SS alone does not require a rebuild. For **CNS 2.2**, make sure DekCNS, BPML_GenericFunctions and BPModLoaderMod are enabled. Rebuild and install to update the accessory helper. A clean 4.0 installation can use enabled.txt without mods.txt. The preparer checks local files offline and cannot confirm the game has loaded a mod.
 
-The list shows a compact version count. Select an outfit to see its saved settings
-and whether they match the installed version.
+Follow [Dekita's upgrade instructions](https://github.com/Dekita/SB-CustomNanosuitSystem-Docs/blob/main/guides/cns-changelog.md) and the CNS download's `cns-upgrade.txt` when switching loaders. The tool does not change your loader, presets, or original outfit definitions.
 
-## Animated accessories
+On DNA the companion gets a stable ID of its own. Original variants come first and original controls are copied. The companion has its own saved values and favourites. A preset for the old Lua colour selection may need to be reselected and saved. Original mod files must remain installed. After an outfit update, scan and prepare that outfit again. Rebuild saved alone reuses cached artwork and cannot detect updated pixels behind an unchanged game path.
 
-Related auxiliary mesh components can follow the prepared outfit when they share
-verified source materials. The helper discovers relationships from attachments
-and the outfit's animation/controller references; no outfit profiles are hardcoded.
+The legacy helper can follow some separately animated accessory components. The DNA version covers materials in the outfit definition. Independently spawned accessories may retain their original colours. A **Partial** label means that some inputs could not be converted. Complex shaders, empty slots and high material indices still need an in-game check.
 
-Selection changes wake a short discovery window. Repeated checks continue only
-while matching auxiliary components are present. Ordinary outfits and preparations
-with no matching components return to idle. Allow a short delay for accessories
-to inherit the selected colours. Their meshes, physics and visibility are preserved.
+## Removing colours and recovering files
 
-## Update or remove
+Select the outfits and click **Uninstall selected** with Stellar Blade closed. Confirmation removes every saved colour version of the selection. Shared packages remain until the final removal. On DNA, the final removal deletes the two managed files and generated triplets after backup. If several original outfits changed, prepare those outfits again or remove the stale selections together. A saved-only entry can be removed even when the source has gone.
 
-After upgrading the tool, prepare once and install the updated output to update
-the installed helper. Existing successful unchecked preparations stay included.
-Enable Keep previous if you want to retain every earlier version of a selected
-outfit while preparing it again. You do not need to delete your preparation library.
+The default working folder is `%LOCALAPPDATA%\OutfitReversalPrepared`. Keep `Library` and its blobs to preserve saved colours. Allow disk space for builds, installers and backups. `InstallerBackups` holds previous files and the install journal. Keep backups outside the game. An interrupted or failed installation may require restoring files from that journal. Avoid deleting unrelated mods.
 
-To remove colour choices, select the outfits and click **Uninstall selected**.
-The confirmation removes **all generated colour versions of the selected outfits**.
-Original outfits and unselected generated choices remain. Close the game first.
+The generated DNA files live in `SB\Content\Paks\~mods\OutfitReversalPrepared`. The only active generated outfit list is `OutfitColours.dekcns.json`. Do not duplicate or edit it. If the installer reports a conflict, move your edited copy outside the game before retrying. **Open output** opens the staged installer assets. Keep `InstallPrepared.exe` next to its own `Assets` folder. This installer belongs to your mod list and may contain converted third-party assets. Share the preparer ZIP for other users.
 
-Settings, the preparation library, output and backups are stored in Windows local
-application data. The default output folder is `%LOCALAPPDATA%\OutfitReversalPrepared`.
-Do not delete that library if you want to keep earlier preparations for later runs.
+## Troubleshooting
 
-## Results and support
+The bundled Python, image libraries, PowerShell and game mapping need no separate installation. The first new conversion uses an internet connection to obtain the pinned asset reader and required codecs. Other game builds may require a matching `.usmap` in Settings.
 
-Installed package headers are inspected separately for chunk conflicts; they do
-not create outfit entries. An unreadable unrelated .utoc produces a warning and
-scanning continues. Its filename chunk numbers remain reserved, but its internal
-ID cannot be checked. This does not repair or establish whether that mod works
-in game. Generated/incoming prepared packages are still validated strictly.
+If a DNA entry is missing, verify that the plugin loaded in `SB\DNA\Saved\DNA.log`, then confirm the source outfit still works, rescan, and check the installation log. A warning about an unreadable unrelated package means its internal ID could not be checked. The installer still checks visible filename reservations, readable container IDs, checksums and complete generated triplets.
 
-Skin filtering is heuristic on mixed textures. Custom shaders, independent assets
-and ambiguous material settings can limit conversion. A **Partial** result means
-some inputs could not be safely converted. Try one outfit first when testing a
-new mod or game build. The tool checks generated packages, but those checks do not
-replace an in-game visual check.
-
-For troubleshooting, include the tool version, outfit name, selected settings and
-the relevant error text or log. Review logs for personal file paths before sharing.
-Original outfit archives and CNS definitions are kept intact; installation adds
-generated packages and updates the checked CNS helper integration.
+For support include the preparer and CNS versions, outfit, settings and relevant error text. Remove personal file paths from logs before sharing.
 
 ## Third-party notices
 
-Original third-party licenses and notices are retained inside Assets:
-
-- CPython: `Runtime/Python/LICENSE.txt`.
-- Pillow: `Runtime/Python/Lib/site-packages/pillow-12.3.0.dist-info/licenses/`.
-- NumPy: `Runtime/Python/Lib/site-packages/numpy-2.5.4.dist-info/licenses/`.
-- PowerShell/.NET: `Runtime/PowerShell/LICENSE.txt` and `ThirdPartyNotices.txt`.
-- Texture/package tooling: `assets/vendor/` and `packaging/` notices.
-
-Runtime provenance and pinned upstream downloads are recorded in
-`runtime-provenance.json`; distributed file checksums are in
-`DistributionManifest.json`.
-Asset reading uses [FModel](https://github.com/4sval/FModel) and
-[CUE4Parse](https://github.com/FabianFG/CUE4Parse).
+- CPython ships with `Runtime/Python/LICENSE.txt`.
+- Pillow and NumPy licences are under `Runtime/Python/Lib/site-packages` in their respective distribution directories.
+- PowerShell and .NET notices are in `Runtime/PowerShell/LICENSE.txt` and `ThirdPartyNotices.txt`.
+- Serializer and packaging licences are in `assets/vendor` and `packaging`.
+- See `runtime-provenance.json` and `DistributionManifest.json` for component sources and checksums. Asset reading uses [FModel](https://github.com/4sval/FModel) and [CUE4Parse](https://github.com/FabianFG/CUE4Parse).

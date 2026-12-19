@@ -8,6 +8,13 @@ using System.Windows.Forms;
 using Microsoft.Win32;
 
 static class LocalSetup {
+    public static void Utf8Redirects(){
+        // A GUI process can inherit pipes without owning a console window.
+        // Write UTF-8 directly to the redirected streams in command-line mode.
+        var encoding=new UTF8Encoding(false);
+        Console.SetOut(TextWriter.Synchronized(new StreamWriter(Console.OpenStandardOutput(),encoding){AutoFlush=true}));
+        Console.SetError(TextWriter.Synchronized(new StreamWriter(Console.OpenStandardError(),encoding){AutoFlush=true}));
+    }
     public static string SteamLaunchUri(string game){
         var folder=new DirectoryInfo(game);if(folder.Parent==null||folder.Parent.Parent==null)return null;
         string apps=folder.Parent.Parent.FullName;

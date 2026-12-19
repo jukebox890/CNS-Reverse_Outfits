@@ -1,9 +1,32 @@
 """Small saved-policy summaries. Scans never decode images to build these."""
 import json
+from hashlib import sha256
 from pathlib import Path
+import re
+
+import dependency_check
+
+
+def checked_companion(metadata, raw):
+    """A managed file must contain one generated row per source, with no extras."""
+    if metadata.get('dnaCompanionSha256') != sha256(raw).hexdigest():
+        raise ValueError('The generated CNS companion file has changed. Check your edits before removing any choices.')
+    companion = json.loads(raw.decode('utf-8-sig'))
+    ids = metadata.get('dnaIds')
+    if (not isinstance(ids, dict) or set(ids) != set(metadata['outfits'])
+            or any(not key or value != 'OC_' + sha256(key.encode('utf-8')).hexdigest()[:24]
+                   for key, value in ids.items())
+            or len({value.casefold() for value in ids.values()}) != len(ids)
+            or not isinstance(companion, list) or len(companion) != len(ids)
+            or any(not isinstance(row, dict) or not isinstance(row.get('UniqueFitID'), str)
+                   for row in companion)
+            or {row['UniqueFitID'] for row in companion} != set(ids.values())):
+        raise ValueError('Generated CNS outfit entries differ from the prepared records. Check the companion file before removing anything.')
+    return companion
+
 
 def policy_text(options,variant):
-    mode='White' if variant.get('mode',options.get('mode'))=='white' else 'Reverse'
+    mode={'white':'White','black':'Black'}.get(variant.get('mode',options.get('mode')),'Reverse')
     if not options:return mode+' · Settings unknown'
     skin=str(options.get('skinStrength',50)) if options.get('protectSkin',True) else 'off'
     red=str(options.get('redStrength',50)) if options.get('retainRed',False) else 'off'
@@ -14,12 +37,31 @@ def policy_text(options,variant):
     return ' · '.join(parts)
 
 def installed_outfits(pak_root):
+    """Report only matching loader metadata backed by managed package files."""
     try:
-        packages=Path(pak_root)/'~mods/OutfitReversalPrepared'
-        if not any(t.with_suffix('.pak').is_file() and t.with_suffix('.ucas').is_file() for t in packages.glob('*.utoc')):return {}
-        path=Path(pak_root).parents[1]/'Binaries/Win64/ue4ss/Mods/DekCNS/Scripts/OutfitReversal/Prepared.json'
-        return json.loads(path.read_text(encoding='utf-8-sig')).get('outfits',{})
-    except (OSError,ValueError,TypeError):return {}
+        root = Path(pak_root).resolve()
+        packages = root/'~mods/OutfitReversalPrepared'
+        if not any(re.fullmatch(r'OutfitReversalPrepared_[0-9]{1,10}_P', t.stem, re.I)
+                   and all(p.is_file() and p.stat().st_size for p in (t, t.with_suffix('.pak'), t.with_suffix('.ucas')))
+                   for t in packages.glob('*.utoc')):
+            return {}
+        dna = dependency_check.mode(root) == 'dna'
+        meta = packages/'Prepared.json'
+        companion = packages/'OutfitColours.dekcns.json'
+        if not dna:
+            # A dormant Lua helper may survive the migration. Its metadata
+            # describes a different triplet from the installed DNA pair.
+            if meta.exists() or companion.exists():
+                return {}
+            meta = root.parents[1]/'Binaries/Win64/ue4ss/Mods/DekCNS/Scripts/OutfitReversal/Prepared.json'
+        metadata = json.loads(meta.read_text(encoding='utf-8-sig'))
+        if not isinstance(metadata, dict) or metadata.get('schemaVersion') != 1 or not isinstance(metadata.get('outfits'), dict):
+            return {}
+        if dna:
+            checked_companion(metadata, companion.read_bytes())
+        return metadata['outfits']
+    except (OSError, ValueError, TypeError, RecursionError):
+        return {}
 
 def describe(entry,installed):
     from prepared_library import prepared_value

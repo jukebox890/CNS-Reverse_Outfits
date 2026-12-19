@@ -286,9 +286,16 @@ class LibraryCandidate:
         output = Path(output)
         # Install is the last delivery that successfully staged.  A failed old
         # job may have overwritten root Prepared.json before its cook failed.
-        manifests = [output / 'Install/SB/Binaries/Win64/ue4ss/Mods/DekCNS/Scripts/OutfitReversal/Prepared.json', output / 'Prepared.json']
+        if (output/'Library/index.json').is_file():
+            # The index is authoritative once committed. Diagnostic snapshots
+            # can be stale or truncated, and must never resurrect removals.
+            return []
+        manifests = [output / 'Install/Assets/SB/Content/Paks/~mods/OutfitReversalPrepared/Prepared.json',
+                     output / 'Install/Assets/SB/Binaries/Win64/ue4ss/Mods/DekCNS/Scripts/OutfitReversal/Prepared.json',
+                     output / 'Install/SB/Binaries/Win64/ue4ss/Mods/DekCNS/Scripts/OutfitReversal/Prepared.json',
+                     output / 'Prepared.json']
         prepared_path = next((path for path in manifests if path.is_file()), None)
-        job_paths = [output / 'cooked/prepared-cook-manifest.json', output / 'cook-job.json']
+        job_paths = [output / 'cook-job.json', output / 'cooked/prepared-cook-manifest.json']
         job_path = next((path for path in job_paths if path.is_file()), None)
         if not prepared_path:
             return []

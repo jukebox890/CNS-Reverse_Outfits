@@ -1,330 +1,524 @@
 {
   "schemaVersion": 1,
-  "version": "0.4.12",
+  "version": "0.5.1",
   "releaseArchive": {
-    "filename": "Outfit-Colours-Preparer-0.4.12.zip",
-    "sha256": "941114b8ef844bb4f7fd5d5bca1349d70902c0c877cbf5ee06bbfff2e97ebce4",
-    "bytes": 142333770
+    "name": "CNS-Reverse-Outfits-0.5.1.zip",
+    "bytes": 142355582,
+    "sha256": "260193e50d8fa8f7d9aa95f6a1d957f9cac5a83d0099a3b9771039c5848c0374"
   },
   "files": [
     {
-      "path": "Preparer.cs",
-      "sha256": "dbf39273975f73a9dbc18fd4d1b51b365743c8f61883a0285035e903266fedb6",
-      "kind": "compiler-input"
+      "path": ".gitattributes",
+      "sha256": "919730d5d0a05c468f98b0e6132f1e3a0876f14128197554551c6069386705e5",
+      "bytes": 89,
+      "kind": "source"
     },
     {
-      "path": "PreparedInstaller.cs",
-      "sha256": "dfd4d93770d8de5937462235be3d761bacdccc5320cc9c3eb772d918bb4213c5",
-      "kind": "compiler-input"
-    },
-    {
-      "path": "SettingsPanel.cs",
-      "sha256": "1456222688ec8d1be05bd66870681910eb084a257f4b9fa7d045d7c6e5933895",
-      "kind": "compiler-input"
+      "path": ".gitignore",
+      "sha256": "b85fc825692b78d761eeee3fd30f3c9f0e393c669810067801080879e4c1a1c6",
+      "bytes": 294,
+      "kind": "source"
     },
     {
       "path": "AppIcon.cs",
       "sha256": "42a6dac2c1b7e16cfa6634739cf58286669b56652c39a783102a7f8468d50c72",
-      "kind": "compiler-input"
+      "bytes": 325,
+      "kind": "source"
+    },
+    {
+      "path": "BUILDING.md",
+      "sha256": "0499a4614a692fabccf117f6856ab28a2751415ad8774528ff39b8dcc48b4a04",
+      "bytes": 2514,
+      "kind": "source"
     },
     {
       "path": "Branding/OutfitColours.ico",
       "sha256": "e603be0bf5796d6cc7b800e4a17381b3b21459cb39e4c687ae625167ab81dadc",
-      "kind": "compiler-input"
+      "bytes": 164205,
+      "kind": "source"
+    },
+    {
+      "path": "Build.ps1",
+      "sha256": "24c87ada4755c68318a31bb9603d0afa0d7a153ada8dab5b2bfbd9888d7a164d",
+      "bytes": 4950,
+      "kind": "source"
+    },
+    {
+      "path": "LICENSING.md",
+      "sha256": "b3793762514700b4813111ebddc3934dfe2264890e922d1f55ae94cb7f253ea0",
+      "bytes": 807,
+      "kind": "source"
+    },
+    {
+      "path": "PreparedInstaller.cs",
+      "sha256": "1d1963fb93b1c9e79aafb2a6c3257ee08bad9204d9ae13d82143d5633f327d1a",
+      "bytes": 20844,
+      "kind": "source"
+    },
+    {
+      "path": "Preparer.cs",
+      "sha256": "3336dd4e881f4ff3de5e7230dd54c93238fb6e352461fc9fa61129c4b9ff9bd3",
+      "bytes": 43781,
+      "kind": "source"
+    },
+    {
+      "path": "README.md",
+      "sha256": "0e206e94ed75cff2dcdd8938ea62aa79670141b66f46050af255d7241c589299",
+      "bytes": 1559,
+      "kind": "source"
+    },
+    {
+      "path": "SettingsPanel.cs",
+      "sha256": "bc1b089a13efeb8125339674a425733c25b783c8e476d41a640b7b9bf6799e18",
+      "bytes": 7535,
+      "kind": "source"
+    },
+    {
+      "path": "THIRD-PARTY.md",
+      "sha256": "a267dbc436182fddc836205088da5733b961e5f49940da6bd46d6f0866040134",
+      "bytes": 2586,
+      "kind": "source"
+    },
+    {
+      "path": "Verify-Source.ps1",
+      "sha256": "6fece29dd4ebd9b6960998ee366acd2e777e6d25f8b3764975bb27c7185db8c1",
+      "bytes": 1755,
+      "kind": "source"
+    },
+    {
+      "path": "app/Assets/CNSRuntime/AccessoryLink.lua",
+      "sha256": "fb7c4e6cbca71516e23e663c669f67e82f4281d626e72b7019206f9011ce46d2",
+      "bytes": 19973,
+      "kind": "shipped-file",
+      "releasePath": "Assets/CNSRuntime/AccessoryLink.lua"
+    },
+    {
+      "path": "app/Assets/CNSRuntime/Init.lua",
+      "sha256": "63bd074cea4efe76c6f2d94559f5e71cf476dc0e394aafc173cd132b8f362f8f",
+      "bytes": 1648,
+      "kind": "shipped-file",
+      "releasePath": "Assets/CNSRuntime/Init.lua"
+    },
+    {
+      "path": "app/Assets/CNSRuntime/MetadataBridge.lua",
+      "sha256": "c0e5a9703d38c7581875b1a9432b5c319242c13c4d3f7e8b154f1d9a3e4307d9",
+      "bytes": 13810,
+      "kind": "shipped-file",
+      "releasePath": "Assets/CNSRuntime/MetadataBridge.lua"
+    },
+    {
+      "path": "app/Assets/DistributionManifest.json",
+      "sha256": "916ca82e47821fd49ac88dee6362d4b890d82b55a5afa2f65d37f31501eda96d",
+      "bytes": 369990,
+      "kind": "shipped-file",
+      "releasePath": "Assets/DistributionManifest.json"
+    },
+    {
+      "path": "app/Assets/Extractor.ps1",
+      "sha256": "b7ee8ad39ed561e1dc74921976345bf9dc87fecd705a07919831f8221ef4eec4",
+      "bytes": 31826,
+      "kind": "shipped-file",
+      "releasePath": "Assets/Extractor.ps1"
+    },
+    {
+      "path": "app/Assets/README.md",
+      "sha256": "60860ba05ad0532b88b10c1b4846ae2d2ffade67d6c0f709cdbe726e3d3ea3a8",
+      "bytes": 9219,
+      "kind": "shipped-file",
+      "releasePath": "Assets/README.md"
+    },
+    {
+      "path": "app/Assets/RELEASE-NOTES.md",
+      "sha256": "b94305bc29b81efd0b3fc612d49ea91e9095d61e24c685a41467b1c7ee53defe",
+      "bytes": 2664,
+      "kind": "shipped-file",
+      "releasePath": "Assets/RELEASE-NOTES.md"
     },
     {
       "path": "app/Assets/accessory_sources.py",
       "sha256": "f19224bc62adcc2dd26e75ce32ba3f56a5966a0ca132b80207f2654cc13a7169",
+      "bytes": 1292,
       "kind": "shipped-file",
       "releasePath": "Assets/accessory_sources.py"
     },
     {
       "path": "app/Assets/assets/asset_writer.py",
       "sha256": "ac6cc58dc91699ece9a8cbd9bfeec614df87f739de311e5b2a90d194bfe793c0",
+      "bytes": 13268,
       "kind": "shipped-file",
       "releasePath": "Assets/assets/asset_writer.py"
     },
     {
-      "path": "app/Assets/assets/vendor/texconv-v0.6.0/LICENSE",
-      "sha256": "ac29bc4af314f4c6698b40ca3de2faa279d60e4421673c390f4c9dcf75ad40c6",
-      "kind": "shipped-file",
-      "releasePath": "Assets/assets/vendor/texconv-v0.6.0/LICENSE"
-    },
-    {
-      "path": "app/Assets/assets/vendor/texconv-v0.6.0/THIRD_PARTY_LICENSES.txt",
-      "sha256": "22fe768226b31f83a39e57c573531351eb212844e40a057552b1c48cea4cabe1",
-      "kind": "shipped-file",
-      "releasePath": "Assets/assets/vendor/texconv-v0.6.0/THIRD_PARTY_LICENSES.txt"
-    },
-    {
       "path": "app/Assets/assets/vendor/UE4-DDS-Tools/LICENSE",
       "sha256": "8796d8e0882f97916d33321f72488b2abd543d1ac5ce666ca15f9d0a20404a11",
+      "bytes": 1093,
       "kind": "shipped-file",
       "releasePath": "Assets/assets/vendor/UE4-DDS-Tools/LICENSE"
     },
     {
       "path": "app/Assets/assets/vendor/UE4-DDS-Tools/src/directx/dds.py",
       "sha256": "a75569832c88e225ee7c2252675c23ea3b858e170022a90de3b39ea2686e9f90",
+      "bytes": 18325,
       "kind": "shipped-file",
       "releasePath": "Assets/assets/vendor/UE4-DDS-Tools/src/directx/dds.py"
     },
     {
       "path": "app/Assets/assets/vendor/UE4-DDS-Tools/src/directx/dxgi_format.py",
       "sha256": "ec08153062ed3e6df8b03814c4c06dc4681021f4f68a085169ecb1d522623db4",
+      "bytes": 11834,
       "kind": "shipped-file",
       "releasePath": "Assets/assets/vendor/UE4-DDS-Tools/src/directx/dxgi_format.py"
     },
     {
       "path": "app/Assets/assets/vendor/UE4-DDS-Tools/src/unreal/archive.py",
       "sha256": "9cac04fdb9e58ab81eb28b414f6c41fe86206ea0822c0dabdb479b26724459c8",
+      "bytes": 8188,
       "kind": "shipped-file",
       "releasePath": "Assets/assets/vendor/UE4-DDS-Tools/src/unreal/archive.py"
     },
     {
       "path": "app/Assets/assets/vendor/UE4-DDS-Tools/src/unreal/city_hash.py",
       "sha256": "4241f334c7f5fba51d3479d8f8f0e3af1630789f2f379da30bc6d3b814520274",
+      "bytes": 4946,
       "kind": "shipped-file",
       "releasePath": "Assets/assets/vendor/UE4-DDS-Tools/src/unreal/city_hash.py"
     },
     {
       "path": "app/Assets/assets/vendor/UE4-DDS-Tools/src/unreal/crc.py",
       "sha256": "ccc53ca97b1f87658ab357a94abac967b602a85efdb71bb12436f207fa232da7",
+      "bytes": 9352,
       "kind": "shipped-file",
       "releasePath": "Assets/assets/vendor/UE4-DDS-Tools/src/unreal/crc.py"
     },
     {
       "path": "app/Assets/assets/vendor/UE4-DDS-Tools/src/unreal/data_resource.py",
       "sha256": "794f9b5fe9d865abb3745aa2825a566d2fcbaad2190eaa2fd904236628b0b760",
+      "bytes": 8892,
       "kind": "shipped-file",
       "releasePath": "Assets/assets/vendor/UE4-DDS-Tools/src/unreal/data_resource.py"
     },
     {
       "path": "app/Assets/assets/vendor/UE4-DDS-Tools/src/unreal/file_summary.py",
       "sha256": "9ae35f1f8e217ebf5ad8e050d21a043c59886cbc5627af0759db66fed4bcb7ed",
+      "bytes": 20944,
       "kind": "shipped-file",
       "releasePath": "Assets/assets/vendor/UE4-DDS-Tools/src/unreal/file_summary.py"
     },
     {
       "path": "app/Assets/assets/vendor/UE4-DDS-Tools/src/unreal/import_export.py",
       "sha256": "09a1b14c7b25dd9d7d373931daab5783202fedd27de0302cb5c3838983b626ad",
+      "bytes": 14134,
       "kind": "shipped-file",
       "releasePath": "Assets/assets/vendor/UE4-DDS-Tools/src/unreal/import_export.py"
     },
     {
       "path": "app/Assets/assets/vendor/UE4-DDS-Tools/src/unreal/uasset.py",
       "sha256": "7a764a6a1bb18b27d632a3c83e9f424ec4b697bbedd5dc1bb56518a9fda2806b",
+      "bytes": 13592,
       "kind": "shipped-file",
       "releasePath": "Assets/assets/vendor/UE4-DDS-Tools/src/unreal/uasset.py"
     },
     {
       "path": "app/Assets/assets/vendor/UE4-DDS-Tools/src/unreal/umipmap.py",
       "sha256": "64f511733bc43297293ed75773d0871c3ede982bb54352c91099b4e30172ea4d",
+      "bytes": 3911,
       "kind": "shipped-file",
       "releasePath": "Assets/assets/vendor/UE4-DDS-Tools/src/unreal/umipmap.py"
     },
     {
       "path": "app/Assets/assets/vendor/UE4-DDS-Tools/src/unreal/utexture.py",
       "sha256": "d096b2c6310daa2666196ae7e7256022381b98778a652b4ae421cf085ce99cb0",
+      "bytes": 20769,
       "kind": "shipped-file",
       "releasePath": "Assets/assets/vendor/UE4-DDS-Tools/src/unreal/utexture.py"
     },
     {
       "path": "app/Assets/assets/vendor/UE4-DDS-Tools/src/unreal/version.py",
       "sha256": "e23896c74dc61d35d6b8d552024fd85cb5505fe6149d3d6321765dc562bfe9bb",
+      "bytes": 2283,
       "kind": "shipped-file",
       "releasePath": "Assets/assets/vendor/UE4-DDS-Tools/src/unreal/version.py"
     },
     {
       "path": "app/Assets/assets/vendor/UE4-DDS-Tools/src/util.py",
       "sha256": "57ed62e8774fcef2d3b9e6d34f6f4830dfbc822e11e7cee539a7e36127395daf",
+      "bytes": 3047,
       "kind": "shipped-file",
       "releasePath": "Assets/assets/vendor/UE4-DDS-Tools/src/util.py"
     },
     {
+      "path": "app/Assets/assets/vendor/texconv-v0.6.0/LICENSE",
+      "sha256": "ac29bc4af314f4c6698b40ca3de2faa279d60e4421673c390f4c9dcf75ad40c6",
+      "bytes": 1093,
+      "kind": "shipped-file",
+      "releasePath": "Assets/assets/vendor/texconv-v0.6.0/LICENSE"
+    },
+    {
+      "path": "app/Assets/assets/vendor/texconv-v0.6.0/THIRD_PARTY_LICENSES.txt",
+      "sha256": "22fe768226b31f83a39e57c573531351eb212844e40a057552b1c48cea4cabe1",
+      "bytes": 10359,
+      "kind": "shipped-file",
+      "releasePath": "Assets/assets/vendor/texconv-v0.6.0/THIRD_PARTY_LICENSES.txt"
+    },
+    {
       "path": "app/Assets/chunk_inventory.py",
-      "sha256": "838eb9d72ef7978e225a4aa4f663fca8a42dfcbbb35ebae2138999409b9c68bb",
+      "sha256": "261f34b54f9a2b1a71cf967adb4bc498d7eba3a3132ade39a1ebfdb67018671c",
+      "bytes": 11268,
       "kind": "shipped-file",
       "releasePath": "Assets/chunk_inventory.py"
     },
     {
       "path": "app/Assets/cns_compat.py",
       "sha256": "87d5c1bfed435b422fb36e62cf0f8c355f4c4c1f56e8e1b69fac77482a0970dc",
+      "bytes": 3377,
       "kind": "shipped-file",
       "releasePath": "Assets/cns_compat.py"
     },
     {
       "path": "app/Assets/cns_integration.py",
       "sha256": "1d41171429a8edfa15bd34f408650db5472c90b0ddd77097ccd0b2f7c6c426d4",
+      "bytes": 4627,
       "kind": "shipped-file",
       "releasePath": "Assets/cns_integration.py"
     },
     {
-      "path": "app/Assets/CNSRuntime/AccessoryLink.lua",
-      "sha256": "2f9eff284a98b4aa3820472a84d1605d4a8d67fe8e8ab22a05d2e6f3b4f86925",
-      "kind": "shipped-file",
-      "releasePath": "Assets/CNSRuntime/AccessoryLink.lua"
-    },
-    {
-      "path": "app/Assets/CNSRuntime/Init.lua",
-      "sha256": "8f74c8e4de43379f6c4c59de0446c8ed94c9f5b4d40860bde9027d3e9dcedf94",
-      "kind": "shipped-file",
-      "releasePath": "Assets/CNSRuntime/Init.lua"
-    },
-    {
-      "path": "app/Assets/CNSRuntime/MetadataBridge.lua",
-      "sha256": "dd1d62a7518b26f0ca90f21d4a8cbbb3ac2e0a865d77671e3d68aac83afd1be7",
-      "kind": "shipped-file",
-      "releasePath": "Assets/CNSRuntime/MetadataBridge.lua"
-    },
-    {
       "path": "app/Assets/colour_bake.py",
-      "sha256": "7d97efeda7e1bd51c6e68b392b67d4c177d1c1ef9b3ace8484c5fcfc481dfd4e",
+      "sha256": "55b2d3754dea5861a76a7013e7169f481eda508c335244ec029b6aa646d1fb2d",
+      "bytes": 22289,
       "kind": "shipped-file",
       "releasePath": "Assets/colour_bake.py"
     },
     {
       "path": "app/Assets/dependency_check.py",
-      "sha256": "8d5c50d00637a1694056ac4c0d1cd3ed85168c229f700983be3c51cb7a967e01",
+      "sha256": "d2bb01cadfa6e9b323111e6a95d17ae317006bebd5f895e71d210d6a80c2f699",
+      "bytes": 10801,
       "kind": "shipped-file",
       "releasePath": "Assets/dependency_check.py"
     },
     {
-      "path": "app/Assets/DistributionManifest.json",
-      "sha256": "8e2b4d09386d96fb8480e320323473286184bc64bad83105814d14e23eb740d3",
+      "path": "app/Assets/dna_output.py",
+      "sha256": "f045aa1cc2f3e4379c53687a1adac7d970c4b86c696c879f0c2afc281769910f",
+      "bytes": 4356,
       "kind": "shipped-file",
-      "releasePath": "Assets/DistributionManifest.json"
+      "releasePath": "Assets/dna_output.py"
+    },
+    {
+      "path": "app/Assets/dna_variants.py",
+      "sha256": "b370330671067220f41062a1dc06b04103383e5eb33f11d529dad75436aa7b05",
+      "bytes": 10104,
+      "kind": "shipped-file",
+      "releasePath": "Assets/dna_variants.py"
     },
     {
       "path": "app/Assets/engine_free_backend.py",
       "sha256": "ea7dbb47b3156521d98ea06303d663ebbe3affb85ca124e1fc1a70572f208a82",
+      "bytes": 6780,
       "kind": "shipped-file",
       "releasePath": "Assets/engine_free_backend.py"
     },
     {
-      "path": "app/Assets/Extractor.ps1",
-      "sha256": "b7ee8ad39ed561e1dc74921976345bf9dc87fecd705a07919831f8221ef4eec4",
-      "kind": "shipped-file",
-      "releasePath": "Assets/Extractor.ps1"
-    },
-    {
-      "path": "app/Assets/installer/export_installer.py",
-      "sha256": "386c1a9f566ce3793edd5391a977d1c01699c15a944fa2ac244534a06044ca4a",
-      "kind": "shipped-file",
-      "releasePath": "Assets/installer/export_installer.py"
-    },
-    {
       "path": "app/Assets/installer/Install-Prepared.ps1",
-      "sha256": "f5f52e8250e2f029d95559e56b20fd51e61faf88b81d8dc8b96f93f6dd15e5af",
+      "sha256": "5379226ccf897f8e7d765a6a2f49d7b75c7ef4570e4b32bc7d94af921ecb4da4",
+      "bytes": 29944,
       "kind": "shipped-file",
       "releasePath": "Assets/installer/Install-Prepared.ps1"
     },
     {
+      "path": "app/Assets/installer/export_installer.py",
+      "sha256": "0d429f86a5428cf247d8fc330317f6659d50a1da2dea37c1a2a7eff15ed3bb63",
+      "bytes": 10334,
+      "kind": "shipped-file",
+      "releasePath": "Assets/installer/export_installer.py"
+    },
+    {
       "path": "app/Assets/material_bindings.py",
       "sha256": "6a0a04125d865b210f6dac39b70fad3bbe72b78e91035bbfb535d4758393f284",
+      "bytes": 3634,
       "kind": "shipped-file",
       "releasePath": "Assets/material_bindings.py"
     },
     {
       "path": "app/Assets/packaging/pack_legacy.py",
-      "sha256": "e36597dea175d45778e629d31985f696f193ea678f14ab121550f6806d94b65a",
+      "sha256": "7463644a1cbd00ba2f3186c8660c0c84bcaa42901da92eddb70cdeff05f9b7e5",
+      "bytes": 8461,
       "kind": "shipped-file",
       "releasePath": "Assets/packaging/pack_legacy.py"
     },
     {
       "path": "app/Assets/packaging/retoc-v0.1.5/LICENSE",
       "sha256": "047220d71910580f08051543a363dafb2669319ffab6bdbd0fb19733541020bc",
+      "bytes": 1105,
       "kind": "shipped-file",
       "releasePath": "Assets/packaging/retoc-v0.1.5/LICENSE"
     },
     {
       "path": "app/Assets/packaging/sb_container.py",
       "sha256": "f23ff8bcbf4600227ba68c06b0d2fe0f2a889f7311a76482a260e620ae022b3c",
+      "bytes": 7554,
       "kind": "shipped-file",
       "releasePath": "Assets/packaging/sb_container.py"
     },
     {
       "path": "app/Assets/prep.py",
-      "sha256": "0f9b3dc8a9f3df6002624918f6534ad87c27c2ea014bf93014d5c3ccc7fe788a",
+      "sha256": "659ff5fd289ac430a269b5f49e174d60dabc7256f78083ec1409a43f12f7174c",
+      "bytes": 58103,
       "kind": "shipped-file",
       "releasePath": "Assets/prep.py"
     },
     {
       "path": "app/Assets/preparation_status.py",
-      "sha256": "2d862f80bf234ec22f7dd7e58479474ae8354a23387c40074cb5832967b808ee",
+      "sha256": "ab373c4d93c34fccf578ea60520406ef5db3d1ce0fd363dd1f3eeb72dd06dfef",
+      "bytes": 5183,
       "kind": "shipped-file",
       "releasePath": "Assets/preparation_status.py"
     },
     {
       "path": "app/Assets/prepared_library.py",
-      "sha256": "f4b9bbbe2e7fb4556fc6b972bcac068dd5129a96b8538239ddff7dd18ad722d6",
+      "sha256": "6ace09e4ed358eeacd5f992d3c2ece72f10d9883d833534f0324f94e8dbf56d3",
+      "bytes": 17221,
       "kind": "shipped-file",
       "releasePath": "Assets/prepared_library.py"
     },
     {
       "path": "app/Assets/public_integration.py",
       "sha256": "751e0bc6844ab067443171721eed46e08d4d1b3051fa1c64e9c9bf2037ad7958",
+      "bytes": 7797,
       "kind": "shipped-file",
       "releasePath": "Assets/public_integration.py"
     },
     {
       "path": "app/Assets/reader_setup.py",
-      "sha256": "c32c6e3e246080ab9de05be1c669663c069acaccbe03236e1662d63f7a6163c8",
+      "sha256": "5e6d9c12ba5ac9ff31f4c1194d5e81318673b5157b26b4464c7a8e604dd2a870",
+      "bytes": 6785,
       "kind": "shipped-file",
       "releasePath": "Assets/reader_setup.py"
     },
     {
-      "path": "app/Assets/README.md",
-      "sha256": "c4d05bedd2d345bd596a8a9975f425071a9bde97607ccc56ca61e6b15cb5da0e",
-      "kind": "shipped-file",
-      "releasePath": "Assets/README.md"
-    },
-    {
       "path": "app/Assets/release/reviewed-dependencies.json",
       "sha256": "c0359310a2ed6d65ac13652277789208135f9515f53694883f57d83d51a43322",
+      "bytes": 4260,
       "kind": "shipped-file",
       "releasePath": "Assets/release/reviewed-dependencies.json"
     },
     {
-      "path": "app/Assets/RELEASE-NOTES.md",
-      "sha256": "c2aa4708a3384ada5bd1b2f7503c157202fecfe24439737e41218b8fdfc0560e",
-      "kind": "shipped-file",
-      "releasePath": "Assets/RELEASE-NOTES.md"
-    },
-    {
       "path": "app/Assets/runtime-provenance.json",
       "sha256": "3c2951bcadb93ec85d7b31301ae15a93b5f0a06decb9697997e2a152ba277e33",
+      "bytes": 3287,
       "kind": "shipped-file",
       "releasePath": "Assets/runtime-provenance.json"
     },
     {
       "path": "app/Assets/sample/colour.png",
       "sha256": "24203b362a2bf238328e4f9fb7229d818387d1401610dc8b0de6106833cb7901",
+      "bytes": 500,
       "kind": "shipped-file",
       "releasePath": "Assets/sample/colour.png"
     },
     {
       "path": "app/Assets/sample/job.json",
       "sha256": "f852e8e0330ff0d9d4eb2125244e086da5f19aa2f112f7ceee075f51516d9662",
+      "bytes": 221,
       "kind": "shipped-file",
       "releasePath": "Assets/sample/job.json"
     },
     {
       "path": "app/Assets/skin_reset.py",
       "sha256": "1c9fdbd074fcc10d8ec7593c78a872c8bcc27706593197644dd4382b41c84d67",
+      "bytes": 2643,
       "kind": "shipped-file",
       "releasePath": "Assets/skin_reset.py"
     },
     {
       "path": "app/Assets/skin_safety.py",
       "sha256": "e9bf0d50a25d85228fe770795e5fe50dcd01d5cb905c97943a0a22fa3d867e4d",
+      "bytes": 2183,
       "kind": "shipped-file",
       "releasePath": "Assets/skin_safety.py"
     },
     {
       "path": "app/Assets/uninstall_selected.py",
-      "sha256": "a22d3f5bad292f87524d90c5d2759a85b1deda8342536f7fc00be6089adaa456",
+      "sha256": "824f837224cdfbde8f3b84642aeb2f23b1737a43fae9dcf86db8a7dddc1aff01",
+      "bytes": 14536,
       "kind": "shipped-file",
       "releasePath": "Assets/uninstall_selected.py"
+    },
+    {
+      "path": "review/Inspect-Assembly.ps1",
+      "sha256": "9472ea9f8ef3cbb14f4aaac8260e989b80f96548622bab64b1eec48f94577e64",
+      "bytes": 1128,
+      "kind": "source"
+    },
+    {
+      "path": "review/NEXUS-REVIEW.md",
+      "sha256": "52b41a10ad22241d4b4cbcf84fad245a0ea5767442df44c67fb64917c2e23d1a",
+      "bytes": 4644,
+      "kind": "source"
+    },
+    {
+      "path": "review/Test-Colours.py",
+      "sha256": "855a1160b8b159284b5558120c995be7f92a27da36b2728b14384fc67da07031",
+      "bytes": 6128,
+      "kind": "source"
+    },
+    {
+      "path": "review/Test-ExecutionPolicy.py",
+      "sha256": "aa9bc076883d53b5db55e4314cc1ca323a993f7160391e90df9490be49d7bb41",
+      "bytes": 4957,
+      "kind": "source"
+    },
+    {
+      "path": "review/Test-Installer.py",
+      "sha256": "95d32b931535209a61488f011ce9f6ab5da3eb70cf031b9d345e53bffdcb4116",
+      "bytes": 6548,
+      "kind": "source"
+    },
+    {
+      "path": "review/Test-Loaders.py",
+      "sha256": "21b8d812a20416644112766e94b65fde0be2b3e9ccc4ae1d7ce864b8c787ea63",
+      "bytes": 7227,
+      "kind": "source"
+    },
+    {
+      "path": "review/Test-Removal.py",
+      "sha256": "29a7c6a23d607eb695458525a4c2f58a508d3195e3b58a45cb13163cce3836d1",
+      "bytes": 9667,
+      "kind": "source"
+    },
+    {
+      "path": "review/Test-ScanRobustness.py",
+      "sha256": "a81899d1786111dc18c1d32be4392123408e7bfc845c13b362c2645973ec50e6",
+      "bytes": 8443,
+      "kind": "source"
+    },
+    {
+      "path": "review/Test-Timers.lua",
+      "sha256": "41ab1b9c74a21980890d3574d865b3c846ffba3e1ce20536e17e72aadf248be3",
+      "bytes": 17011,
+      "kind": "source"
+    },
+    {
+      "path": "review/Test-Timers.py",
+      "sha256": "1d6a25bc524271c02ad2b2c999b4a3886df406f272e844aa0ab3eedc56456873",
+      "bytes": 630,
+      "kind": "source"
+    },
+    {
+      "path": "review/Test-UE4SS.py",
+      "sha256": "46e19c030b50fddb7bf0a594009aa34305dd87aea745c877b223a2a46d87e695",
+      "bytes": 5306,
+      "kind": "source"
+    },
+    {
+      "path": "review/Test-Variants.py",
+      "sha256": "9c739ce991f1ef431459cd008668d6e0d8539323aaa5ed0db297e198b24e6315",
+      "bytes": 7340,
+      "kind": "source"
+    },
+    {
+      "path": "review/VERIFICATION.md",
+      "sha256": "19281f9cec28cd288c538b990152c0f66eaf2bc4cc20e04b7d1090ca6d79d143",
+      "bytes": 4288,
+      "kind": "source"
     }
   ]
 }

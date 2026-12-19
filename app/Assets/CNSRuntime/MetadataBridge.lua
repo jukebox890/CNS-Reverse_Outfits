@@ -184,7 +184,7 @@ function Module.new(options)
                             end
                             local state = group.states and group.states[i]
                             if state and state.supported then
-                                local suffix = state.mode == "white" and "White" or "Reversed"
+                                local suffix = state.mode == "white" and "White" or state.mode == "black" and "Black" or "Reversed"
                                 if #groups > 1 then suffix = suffix .. " " .. version end
                                 if state.partial then suffix = suffix .. " / Partial" end
                                 appended = appended + 1

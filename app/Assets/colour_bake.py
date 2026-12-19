@@ -31,8 +31,10 @@ def transform_settings(invert_lightness=False, *, protect_skin=True,
                        retain_red=False, retain_gold=False, mode="reverse", skin_strength=50,
                        red_strength=50, gold_strength=50, red_blue_swap=False):
     """Canonical settings for cache keys, asset names and preparation manifests."""
-    if mode not in ("reverse", "white"):
-        raise ValueError("mode must be 'reverse' or 'white'")
+    if mode not in ("reverse", "white", "black"):
+        raise ValueError("mode must be 'reverse', 'white' or 'black'")
+    if mode == "black":
+        invert_lightness = False
     for name, strength in (("skin_strength", skin_strength), ("red_strength", red_strength),
                            ("gold_strength", gold_strength)):
         if isinstance(strength, bool) or not isinstance(strength, int) or not 0 <= strength <= 100:
@@ -121,6 +123,13 @@ def _transform_srgb(rgb, settings, skin_context=None):
         # every source pixel to identical white. No alpha or technical map edits.
         luminance = rgb @ np.array([.2126, .7152, .0722])
         out = (.78+.20*luminance)[..., None]+.012*(rgb-luminance[..., None])
+    elif settings["mode"] == "black":
+        # A neutral sRGB ramp with a gentle shadow lift. Pure black stays
+        # zero (including off/emissive vectors). Mid-grey becomes 29/255
+        # and white becomes 54/255, preserving seams and folds.
+        luma = rgb @ np.array([.2126, .7152, .0722])
+        shade = .175*luma + .036*np.sqrt(luma)
+        out = np.broadcast_to(shade[..., None], rgb.shape)
     else:
         # Reflect the continuous RGB hue circle around its green axis for the
         # optional red/blue palette: red <-> blue, yellow <-> cyan, green and
@@ -366,7 +375,7 @@ def main():
     parser.add_argument("--red-strength", type=int, choices=range(101), default=50, metavar="0..100")
     parser.add_argument("--gold-strength", type=int, choices=range(101), default=50, metavar="0..100")
     parser.add_argument("--red-blue-swap", action="store_true", help="Reflect hues so red and blue exchange; reverse mode only")
-    parser.add_argument("--mode", choices=("reverse", "white"), default="reverse")
+    parser.add_argument("--mode", choices=("reverse", "white", "black"), default="reverse")
     parser.add_argument("--cache-dir")
     parser.add_argument("--tile-size", type=int, default=512)
     args = parser.parse_args()

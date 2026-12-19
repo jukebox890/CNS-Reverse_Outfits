@@ -151,7 +151,12 @@ def scan_containers(pak_root):
     if not root.is_dir():
         raise ValueError('pakRoot is not a directory: '+str(root))
     rows = []
-    for path in sorted(root.rglob('*')):
+    roots = [root]
+    if root.name.lower() == 'paks' and root.parent.name.lower() == 'content':
+        plugins = root.parents[1] / 'DNA/Mods'
+        if plugins.is_dir():
+            roots.append(plugins)
+    for path in sorted(p for folder in roots for p in folder.rglob('*')):
         if path.suffix.casefold() != '.utoc':
             continue
         try:

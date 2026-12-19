@@ -33,13 +33,13 @@ from chunk_inventory import scan_containers, duplicate_container_groups, duplica
 def read_json(path):
     return json.loads(Path(path).read_text(encoding='utf-8-sig'))
 
-def read_cns_json(path):
+def read_cns_json(path, raw=None):
     """CNS's bundled Lua decoder accepts trailing array/object commas.
 
     Match that tolerance in source configs without modifying them or relaxing
     validation of generated manifests. Commas inside quoted paths stay intact.
     """
-    text=Path(path).read_text(encoding='utf-8-sig')
+    text=(Path(path).read_bytes() if raw is None else raw).decode('utf-8-sig')
     out=[];quoted=False;escaped=False;previous=''
     for i,char in enumerate(text):
         if quoted:
@@ -64,22 +64,50 @@ def write_json(path, value):
 def token(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:20]
 
+def resolve_controls(value, by_id):
+    """CNS inheritance is scoped to the current source file."""
+    seen = set()
+    while isinstance(value, str):
+        if value in seen or len(by_id.get(value, [])) != 1:
+            raise ValueError('Missing, duplicate or cyclic UserConfigs reference: '+value)
+        seen.add(value)
+        value = by_id[value][0].get('UserConfigs')
+    if not isinstance(value, dict):
+        raise ValueError('UserConfigs must be an object or a same-file reference')
+    return value
+
+
 def scan(settings):
     paks = Path(settings['pakRoot']).resolve()
-    records, issues = [], []
-    for file in sorted(paks.rglob('*.dekcns.json')):
-        if any(p.lower() in ('backup','backups','.git','sources') for p in file.relative_to(paks).parts):
+    dna = dependency_check.mode(paks) == 'dna'
+    root = paks/'~mods' if dna else paks
+    records, issues, counts = [], [], {}
+    settings['_occupied'] = set()
+    for file in sorted(root.rglob('*.dekcns.json')):
+        relative=[p.casefold() for p in file.relative_to(paks).parts]
+        if relative[:2] == ['~mods','outfitreversalprepared']:
+            # Never recursively prepare our own companions, even after downgrade.
+            continue
+        if not dna and any(p in ('backup','backups','.git','sources') for p in relative):
             continue
         # Source catalogue identity, never a mesh-path/name guess. Custom CNS
         # files referencing BS assets remain eligible.
-        relative=[p.casefold() for p in file.relative_to(paks).parts]
-        if (not settings.get('includeStandardOutfits',False)
+        standard = (not settings.get('includeStandardOutfits',False)
             and file.name.casefold()=='dekcns-defaultoutfitseve.dekcns.json'
-            and 'customnanosuitsystem' in relative and 'cosmetics' in relative):
-            continue
+            and 'customnanosuitsystem' in relative and 'cosmetics' in relative)
         try:
-            data = read_cns_json(file)
+            raw = file.read_bytes()
+            source_hash = hashlib.sha256(raw).hexdigest()
+            data = read_cns_json(file, raw)
             if not isinstance(data, list): raise ValueError('CNS root must be an array')
+            by_id = {}
+            for item in data:
+                key = item.get('UniqueFitID') if isinstance(item,dict) else None
+                if isinstance(key,str) and key:
+                    by_id.setdefault(key,[]).append(item)
+                    settings['_occupied'].add(key)
+                    counts[key.casefold()] = counts.get(key.casefold(),0)+1
+            if standard: continue
             for index, row in enumerate(data):
                 if not isinstance(row, dict): continue
                 character = row.get('CharacterID','EVE')
@@ -87,7 +115,7 @@ def scan(settings):
                     issues.append({'source':str(file),'row':index,'reason':'Invalid CharacterID'}); continue
                 if row.get('FitMeshType','Body') not in ('','Body') or character.upper() != 'EVE': continue
                 fit_id = row.get('UniqueFitID')
-                if not isinstance(fit_id, str) or not fit_id: continue
+                if not isinstance(fit_id, str) or not fit_id.strip() or '\0' in fit_id: continue
                 advanced = row.get('OutfitDatas')
                 paths = row.get('OutfitPaths',[])
                 if advanced is not None and not isinstance(advanced,list):
@@ -97,13 +125,26 @@ def scan(settings):
                 variants = copy.deepcopy(advanced) if advanced else [dict(Mesh=m,Materials=[],Parameters=[]) for m in paths]
                 if not variants or any(not isinstance(v,dict) or not isinstance(v.get('Mesh'),str) or not v['Mesh'] for v in variants):
                     issues.append({'source':str(file),'id':fit_id,'reason':'Incomplete variant definitions'}); continue
-                records.append({'id':fit_id,'name':row.get('DisplayName',fit_id),'source':str(file),'row':index,
-                                'variants':variants,'userConfigs':row.get('UserConfigs',{}),'original':row})
+                try:
+                    controls=resolve_controls(row.get('UserConfigs',{}), by_id)
+                    for v in variants:
+                        mats=v.get('Materials',[])
+                        params=v.get('Parameters',[])
+                        if not isinstance(mats,list) or any(not isinstance(m,str) for m in mats):
+                            raise ValueError('Invalid Materials array')
+                        if not isinstance(params,list) or any(not isinstance(p,dict) for p in params):
+                            raise ValueError('Invalid Parameters array')
+                    json.dumps(row,ensure_ascii=False,allow_nan=False).encode('utf-8')
+                except (ValueError,TypeError) as error:
+                    issues.append({'source':str(file),'id':fit_id,'row':index,'reason':str(error)[:300]})
+                    continue
+                name = row.get('DisplayName')
+                records.append({'id':fit_id,'name':name if isinstance(name,str) and name else fit_id,
+                                'source':str(file),'sourceHash':source_hash,'row':index,
+                                'variants':variants,'userConfigs':controls,'resolvedConfigs':controls,'original':row})
         except Exception as error:
             issues.append({'source':str(file),'reason':str(error)[:300]})
-    counts = {}
-    for record in records: counts[record['id']] = counts.get(record['id'],0)+1
-    for record in records: record['duplicate'] = counts[record['id']] > 1
+    for record in records: record['duplicate'] = counts[record['id'].casefold()] > 1
     return records, issues
 
 def safe_output(settings, output):
@@ -343,19 +384,25 @@ def make_cook_job(settings, records, extracted, output, chunk, invert=True, *, p
                     # compound input. Independently inverting both can turn a
                     # newly lightened atlas almost black a second time. Keep
                     # recognised base multipliers on texture-led reversals;
-                    # in white mode a fully unprotected cloth input can use a
+                    # in white or black mode an unprotected cloth input can use a
                     # neutral multiplier, preserving its original alpha.
                     known_base_multiplier=compact in ('basetint','basecolortint','basecolourtint',
                         'basecolor','basecolour','diffusecolor','diffusecolour','diffusetint',
                         'diffusecolortint','diffusecolourtint')
                     has_primary_texture=any(is_primary_colour_texture(p['name']) for p in tx)
                     if known_base_multiplier and has_primary_texture:
-                        if mode=='white' and not protected_skin_pixels and not protected_retained_pixels and max(source_value[:3])<=1:
+                        if mode in ('white','black') and not protected_skin_pixels and not protected_retained_pixels and max(source_value[:3])<=1:
+                            if mode=='black':
+                                # A retained colour can come from the multiplier
+                                # itself, even on an otherwise neutral texture.
+                                test=reverse_vector(source_value,invert,**dict(options,protect_skin=protect_skin and not hardware))
+                                if test is None or test==source_value:
+                                    continue
                             value=[1.,1.,1.,source_value[3]]
                             if max(abs(a-b) for a,b in zip(value,source_value))>=1e-7:
                                 vec.append({'name':parameter['parameter'],'association':2,'index':-1,'value':value})
                                 replacements.append({'MaterialIndex':index,'Association':'Global','LayerIndex':-1,'ParamName':parameter['parameter'],'ParamType':'Vector'})
-                            issues.append({'code':'white_primary_tint_neutralized','id':record['id'],'variant':variant_index,
+                            issues.append({'code':mode+'_primary_tint_neutralized','id':record['id'],'variant':variant_index,
                                 'slot':index,'parameter':parameter['parameter']})
                         else:
                             issues.append({'code':'primary_texture_tint_preserved','id':record['id'],'variant':variant_index,
@@ -483,7 +530,8 @@ def make_cook_job(settings, records, extracted, output, chunk, invert=True, *, p
         else:
             issues.append({'code':'outfit_not_marked_prepared','id':record['id'],
                 'detail':'No variant has supported colour inputs; any previous successful preparation is retained.'})
-        if any(record.get('userConfigs',{}).get(key) for key in ('VectorControls','TextureOptions')):
+        controls=record.get('resolvedConfigs',record.get('userConfigs',{}))
+        if isinstance(controls,dict) and any(controls.get(key) for key in ('VectorControls','TextureOptions')):
             issues.append({'code':'existing_colour_controls_preserved','id':record['id'],
                            'detail':'Existing controls can override prepared material defaults; runtime control values are not baked.'})
     write_json(output/'bake-validation.json',list(images.values()))
@@ -505,14 +553,31 @@ def write_inventory(settings,candidate,records,issues,output):
     rows=[]
     for r in records:
         item={key:r[key] for key in ('id','name','source','duplicate')}
-        item.update(prepared=r['id'] in ready,preparedModes=sorted({v.get('mode','reverse') for v in ready.get(r['id'],{}).get('variants',[]) if v.get('supported',True)}),
-                    partial=any(v.get('partial',False) for v in ready.get(r['id'],{}).get('variants',[])))
+        saved = ready.get(r['id'],{})
+        versions = [v for group in saved.get('previousVersions',[])+[saved]
+                    for v in group.get('variants',[]) if v.get('supported',True)]
+        item.update(prepared=r['id'] in ready,preparedModes=sorted({v.get('mode') or 'reverse' for v in versions}),
+                    partial=any(v.get('partial',False) for v in versions))
         if r['id'] in entries:item.update(preparation_status.describe(entries[r['id']],installed.get(r['id'])))
         else:item.update(installed=False,preparationSummary='Not prepared',preparationDetails='No saved preparation for this outfit.')
         rows.append(item)
+    for key, entry in candidate.state['outfits'].items():
+        if key in entries: continue
+        # A removed or changed original must not strand an installed companion.
+        # The current source, if present, is still selectable for fresh preparation.
+        rows.append(dict(id=key, name='[Saved only] '+str(entry.get('name') or key),
+                         source=entry.get('source',''), duplicate=False, prepared=True,
+                         installed=key in installed, uninstallOnly=True, partial=False, preparedModes=[],
+                         preparationSummary='Source missing, changed or duplicated',
+                         preparationDetails='Use Uninstall selected to forget these saved versions. Restore the original to rebuild them.'))
     write_json(output/'inventory.json',{'outfits':rows,'issues':issues+candidate.issues,'dependencies':settings.get('_dependencies',{})})
 
-def stage(settings, output):
+def file_hash(path):
+    with Path(path).open('rb') as stream:
+        return hashlib.file_digest(stream,'sha256').hexdigest()
+
+
+def stage(settings, output, native_plan=None):
     output=safe_output(settings,output)
     if (output/'Prepared.json').stat().st_size>16*1024*1024:
         raise ValueError('Saved colour versions exceed the CNS metadata size limit. Replace or uninstall some earlier versions before preparing again.')
@@ -520,21 +585,31 @@ def stage(settings, output):
     profile=result.get('validation',{}).get('profile')
     if profile!='stellarblade-initial-single-export-v1':raise ValueError('Prepared output has an obsolete container format. Prepare outfits again before installing.')
     payload=output/'_InstallPayload'
-    scripts=payload/'SB/Binaries/Win64/ue4ss/Mods/DekCNS/Scripts'
-    module=scripts/'OutfitReversal';module.mkdir(parents=True,exist_ok=True)
-    for name in ('Init.lua','MetadataBridge.lua','AccessoryLink.lua'):
-        shutil.copy2(HERE/'CNSRuntime'/name,module/name)
-    shutil.copy2(output/'Prepared.json',module/'Prepared.json')
-    live=Path(settings['pakRoot']).parents[1]/'Binaries/Win64/ue4ss/Mods/DekCNS/Scripts/main.lua'
-    source=live.read_bytes()
-    (scripts/'main.lua').write_bytes(integrate_installed(source))
+    sb=Path(settings['pakRoot']).resolve().parents[1]
+    mode=dependency_check.require_mode(settings['pakRoot'])
+    if (mode=='dna') != (native_plan is not None):
+        raise ValueError('CNS changed during preparation. Scan again.')
     paks=payload/'SB/Content/Paks/~mods/OutfitReversalPrepared';paks.mkdir(parents=True,exist_ok=True)
+    if mode=='dna':
+        import dna_output
+        source=(sb/'DNA/Mods/DekCNS/DekCNS.dll').read_bytes()
+        extra=dna_output.stage(settings,result,paks,native_plan)
+    else:
+        scripts=payload/'SB/Binaries/Win64/ue4ss/Mods/DekCNS/Scripts'
+        module=scripts/'OutfitReversal';module.mkdir(parents=True,exist_ok=True)
+        for name in ('Init.lua','MetadataBridge.lua','AccessoryLink.lua'):
+            shutil.copy2(HERE/'CNSRuntime'/name,module/name)
+        shutil.copy2(output/'Prepared.json',module/'Prepared.json')
+        live=sb/'Binaries/Win64/ue4ss/Mods/DekCNS/Scripts/main.lua'
+        source=live.read_bytes()
+        (scripts/'main.lua').write_bytes(integrate_installed(source))
+        extra={}
     for filename in result['packageFiles']:
         item=Path(filename if isinstance(filename,str) else filename['path'])
         shutil.copy2(item,paks/item.name)
-    files=[{'relativePath':p.relative_to(payload).as_posix(),'sha256':hashlib.sha256(p.read_bytes()).hexdigest()}
+    files=[{'relativePath':p.relative_to(payload).as_posix(),'sha256':file_hash(p)}
            for p in sorted((payload/'SB').rglob('*')) if p.is_file()]
-    write_json(payload/'InstallManifest.json',{'schemaVersion':1,'containerProfile':profile,'sourceCnsMainSha256':hashlib.sha256(source).hexdigest(),'files':files})
+    write_json(payload/'InstallManifest.json',{'schemaVersion':1,'containerProfile':profile,'sourceCnsMainSha256':hashlib.sha256(source).hexdigest(),'files':files,**extra})
     sys.path.insert(0,str(HERE/'installer'))
     from export_installer import export_installer
     delivery=output/'Install'
@@ -560,10 +635,14 @@ def publish(settings, output, run, candidate):
         raise
     # These are convenience diagnostics; the library index and Install are
     # authoritative. All stored PNG inputs already belong to Library/blobs.
-    for name in ('Prepared.json','cook-job.json','preparation-report.json','bake-validation.json','cook.log'):
-        if (run/name).is_file():shutil.copy2(run/name,output/name)
-    (output/'cooked').mkdir(exist_ok=True)
-    shutil.copy2(run/'cooked/prepared-cook-manifest.json',output/'cooked/prepared-cook-manifest.json')
+    for name in ('Prepared.json','cook-job.json','preparation-report.json','bake-validation.json','cook.log',
+                 'cooked/prepared-cook-manifest.json'):
+        try:
+            if (run/name).is_file():
+                (output/name).parent.mkdir(exist_ok=True)
+                shutil.copy2(run/name,output/name)
+        except OSError as error:
+            print('WARNING: Installer saved. Could not refresh diagnostic '+name+': '+str(error),flush=True)
     return destination
 
 def main():
@@ -571,6 +650,7 @@ def main():
     parser.add_argument('--settings',default=str(HERE/'Settings.json'))
     parser.add_argument('--output',required=True)
     parser.add_argument('--scan',action='store_true')
+    parser.add_argument('--rebuild-saved',action='store_true',help='Repackage all current saved colours for the detected CNS loader')
     parser.add_argument('--uninstall',action='store_true',help='Remove selected generated choices from the library and installed game')
     parser.add_argument('--keep-previous',action='store_true',help='Keep earlier colour versions of the selected outfits')
     parser.add_argument('--outfit',action='append',default=[])
@@ -585,8 +665,11 @@ def main():
     parser.add_argument('--no-protect-skin',action='store_true')
     parser.add_argument('--retain-red',action='store_true')
     parser.add_argument('--retain-gold',action='store_true')
-    parser.add_argument('--mode',choices=('reverse','white'),default='reverse')
+    parser.add_argument('--mode',choices=('reverse','white','black'),default='reverse')
     args=parser.parse_args()
+    if args.mode=='black':args.invert_lightness=False
+    if args.rebuild_saved and (args.scan or args.uninstall or args.outfit or args.all or args.keep_previous):
+        parser.error('Rebuild saved runs on the complete library. Use it without scan, uninstall or outfit selection.')
     settings_path=Path(args.settings).resolve();settings=read_json(settings_path)
     for key in ('pakRoot','mappings','libraries','nativeRoot','python','powershell','readerArchive'):
         if settings.get(key) and not Path(settings[key]).is_absolute():
@@ -608,6 +691,9 @@ def main():
     settings['_dependencies']=dependency_check.check(settings['pakRoot'],containers)
     for dependency in settings['_dependencies']['items']:
         print('DEPENDENCY '+dependency['name']+': '+dependency['message']+(' '+dependency['url'] if dependency['state']!='ok' else ''),flush=True)
+    companion=settings['_dependencies'].get('companionUE4SS')
+    if companion:
+        print('Optional UE4SS DLL detected ('+companion+'). CNS uses DNA. No UE4SS helper will be installed.',flush=True)
     conflicts=duplicate_container_groups(containers)
     label_conflicts=duplicate_chunk_label_groups(containers)
     write_json(output/'container-inventory.json',{'containers':containers,'duplicateGroups':conflicts,
@@ -633,7 +719,7 @@ def main():
         print(json.dumps(uninstall(settings,output,candidate,args.outfit,records,issues,write_inventory)),flush=True)
         return
     selected=[r for r in records if not r['duplicate'] and (args.all or r['id'] in args.outfit)]
-    if not selected:raise ValueError('Select at least one nonduplicate outfit with --outfit or --all')
+    if not selected and not args.rebuild_saved:raise ValueError('Select at least one nonduplicate outfit with --outfit or --all')
     missing=set(args.outfit)-{r['id'] for r in selected}
     if missing:raise ValueError('Missing or duplicate outfit IDs: '+', '.join(sorted(missing)))
     run=output/'Runs'/uuid.uuid4().hex[:12];run.mkdir(parents=True)
@@ -642,36 +728,64 @@ def main():
     try:
         if not Path(settings.get('mappings','')).is_file():
             settings['mappings']=str(HERE/'Mappings/StellarBlade_1.1.0.usmap')
-        if not Path(settings['mappings']).is_file():raise ValueError('Bundled mapping is missing. Extract the entire ZIP, or choose a matching .usmap in Settings.')
-        live=Path(settings['pakRoot']).parents[1]/'Binaries/Win64/ue4ss/Mods/DekCNS/Scripts/main.lua'
-        integrate_installed(live.read_bytes())
-        progress('extract',1,5,'Setting up and inspecting outfit assets')
-        ensure_reader(settings,output)
-        extracted=prepare_extraction(settings,selected,run)
-        job=make_cook_job(settings,selected,extracted,run,choose_chunk(settings),args.invert_lightness,report_progress=True,**options)
-        imported=candidate.import_specs(read_json(run/'Prepared.json'),job,records=selected,
-            provenance='preparer-0.4.12',options=transform_settings(args.invert_lightness,**options),source_root=run,keep_previous=args.keep_previous)
+        mode=dependency_check.require_mode(settings['pakRoot'])
+        if mode=='lua':
+            live=Path(settings['pakRoot']).parents[1]/'Binaries/Win64/ue4ss/Mods/DekCNS/Scripts/main.lua'
+            integrate_installed(live.read_bytes())
+        if args.rebuild_saved:
+            progress('extract',1,5,'Checking saved versions against installed outfits')
+            active=candidate.active_entries()
+            if not active:
+                raise ValueError('No matching saved colours. Scan and prepare at least one installed custom outfit first.')
+            inactive=set(candidate.state['outfits'])-set(active)
+            if inactive:
+                print('WARNING: Changed, missing or duplicate originals excluded from this installer. Saved copies retained: '+', '.join(sorted(inactive)),flush=True)
+            progress('bake',2,5,'Reusing saved colours, including earlier versions')
+            job=dict(pakRoot=settings['pakRoot'],outputRoot=str(run/'cooked'),chunkId=choose_chunk(settings))
+            imported=[]
+            write_json(run/'preparation-report.json',dict(complete=False,rebuildSaved=True,issues=[]))
+        else:
+            if not Path(settings['mappings']).is_file():raise ValueError('Bundled mapping is missing. Extract the entire ZIP, or choose a matching .usmap in Settings.')
+            progress('extract',1,5,'Setting up and inspecting outfit assets')
+            ensure_reader(settings,output)
+            extracted=prepare_extraction(settings,selected,run)
+            job=make_cook_job(settings,selected,extracted,run,choose_chunk(settings),args.invert_lightness,report_progress=True,**options)
+            imported=candidate.import_specs(read_json(run/'Prepared.json'),job,records=selected,
+                provenance='preparer-0.5.1',options=transform_settings(args.invert_lightness,**options),source_root=run,keep_previous=args.keep_previous)
+            failed=sorted({r['id'] for r in selected}-set(imported))
+            if failed:
+                print('WARNING: No new colours for '+', '.join(failed)+'. Earlier valid versions retained.',flush=True)
+            if not imported:
+                write_json(run/'library-issues.json',candidate.issues)
+                raise ValueError('No selected outfit could be updated. Previous output kept. See '+str(run/'preparation-report.json'))
         repair_records=material_bindings.pending_records(candidate,records)
         if repair_records:
             progress('cook',3,5,'Checking retained outfit material bindings')
+            if args.rebuild_saved:ensure_reader(settings,output)
             bindings=prepare_extraction(settings,repair_records,run/'binding-repair',bindings_only=True)
             repaired=material_bindings.repair(candidate,repair_records,bindings,token)
             print('Repaired '+str(repaired)+' retained material slots; saved colour settings preserved.',flush=True)
-        write_json(run/'Prepared.json',candidate.prepared_manifest())
+        prepared=candidate.prepared_manifest()
+        write_json(run/'Prepared.json',prepared)
         aggregate=candidate.cook_job(job)
+        native_plan=None
+        if mode=='dna':
+            import dna_output
+            native_plan=dna_output.plan(settings,records,prepared,aggregate)
+            print('DNA companion: '+str(len(prepared['outfits']))+' outfits. Added '+str(native_plan['aliases'])+' distinct material bindings.',flush=True)
         write_json(run/'cook-job.json',aggregate)
         report=read_json(run/'preparation-report.json')
+        report['cnsMode']=mode
+        if native_plan:
+            report.update(distinctMaterialBindings=native_plan['aliases'],outfitsWithEmptySlots=native_plan['holes'],
+                          runtimeAccessoryLinking=False)
         report.update(preparedOutfits=len(candidate.prepared_manifest()['outfits']),updatedOutfits=imported,
             retainedOutfits=[key for key in candidate.prepared_manifest()['outfits'] if key not in imported],
             issues=report['issues']+candidate.issues)
         write_json(run/'preparation-report.json',report)
         progress('cook',3,5,'Building textures and materials')
         if not aggregate.get('textures') and not aggregate.get('materials'):
-            if not candidate.prepared_manifest()['outfits']:
-                raise ValueError('No supported colour inputs were found. Previous successful output is unchanged.')
-            write_json(run/'cooked/prepared-cook-manifest.json',{'packageFiles':[],'textures':[],'materials':[],
-                'validation':{'identityOnly':True,'inGameVisualTested':False}})
-            (run/'cook.log').write_text('All recognised colours were retained by the selected policy; no generated assets required.\n')
+            raise ValueError('These settings produced no colour assets. Previous output kept. Try different colour settings.')
         else:
             run_process([sys.executable,HERE/'engine_free_backend.py',run/'cook-job.json'],run/'cook.log')
         progress('verify',4,5,'Checking the generated package manifest')
@@ -684,9 +798,14 @@ def main():
                 or len({p.stem for p in files})!=1 or any(not p.is_file() or p.stat().st_size==0 for p in files)):
                 raise ValueError('Generated package triplet is incomplete; previous output retained.')
         progress('stage',5,5,'Building installer output and saving the preparation library')
-        stage(settings,run)
+        stage(settings,run,native_plan)
+        report.update(complete=True,gameFilesModified=False,inGameVisualTested=False)
+        write_json(run/'preparation-report.json',report)
         destination=publish(settings,output,run,candidate)
-        write_inventory(settings,candidate,records,issues,output)
+        try:
+            write_inventory(settings,candidate,records,issues,output)
+        except OSError as error:
+            print('WARNING: Installer saved. Scan again to refresh the outfit list: '+str(error),flush=True)
     except Exception:
         if (run/'cook.log').is_file():shutil.copy2(run/'cook.log',output/'cook.log')
         raise
@@ -694,6 +813,9 @@ def main():
                      'updatedOutfits':imported,'gameFilesModified':False}),flush=True)
 
 if __name__=='__main__':
+    for stream in (sys.stdout,sys.stderr):
+        if hasattr(stream,'reconfigure'):
+            stream.reconfigure(errors='backslashreplace')
     try:main()
     except Exception as error:
         print('ERROR: '+str(error),file=sys.stderr,flush=True);raise SystemExit(1)

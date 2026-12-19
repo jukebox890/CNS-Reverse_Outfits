@@ -140,7 +140,8 @@ def package_legacy(input_root, output_root, *, chunk_id=61947, pak_root=None, re
                 destination = output / path.name
                 if destination.is_symlink() or (destination.exists() and not destination.is_file()):
                     raise ValueError('Package destination must be an ordinary file')
-                hashes[path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
+                with path.open('rb') as stream:
+                    hashes[path.name] = hashlib.file_digest(stream, 'sha256').hexdigest()
                 if destination.exists():
                     backup = stage / ('previous-' + path.name)
                     destination.replace(backup)

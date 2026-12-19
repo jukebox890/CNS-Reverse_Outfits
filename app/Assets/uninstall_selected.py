@@ -9,9 +9,12 @@ import shutil
 import subprocess
 import sys
 import uuid
+import dependency_check
+from preparation_status import checked_companion
 
 SCRIPTS = 'SB/Binaries/Win64/ue4ss/Mods/DekCNS/Scripts/'
 PREPARED = SCRIPTS+'OutfitReversal/Prepared.json'
+DNA_PLUGIN = 'SB/DNA/Mods/DekCNS/DekCNS.dll'
 PROFILE = 'stellarblade-initial-single-export-v1'
 HERE = Path(__file__).resolve().parent
 
@@ -54,39 +57,88 @@ def write(path, value):
     os.replace(temporary, path)
 
 
+def file_hash(path):
+    digest = sha256()
+    with path.open('rb') as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b''):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def _report_process(result):
+    # Redirected Windows consoles can have a narrower encoding than the
+    # launcher's UTF-8 logs. A path in a diagnostic must not mask the outcome.
+    message = result.stdout + result.stderr
+    if sys.stdout is not None:
+        encoding = getattr(sys.stdout, 'encoding', None) or 'utf-8'
+        print(message.encode(encoding, 'backslashreplace').decode(encoding), flush=True)
+
+
+def _sources(metadata):
+    """Keep one read-only install check per source file, even for shared JSONs."""
+    mapping = metadata.get('dnaSourceMap')
+    if not isinstance(mapping, dict) or set(mapping) != set(metadata['outfits']):
+        raise ValueError('Prepared CNS source records differ from the outfit list. Prepare again before removing any choices.')
+    unique = {}
+    for row in mapping.values():
+        if not isinstance(row, dict) or not isinstance(row.get('relativePath'), str) or not isinstance(row.get('sha256'), str):
+            raise ValueError('Invalid prepared CNS source record.')
+        key = row['relativePath'].casefold()
+        if unique.setdefault(key, row) != row:
+            raise ValueError('Conflicting prepared CNS source records for one outfit file.')
+    return list(unique.values())
+
+
 def filter_bundle(source, destination, ids, source_cns=None):
     """Validate input and export filtered metadata with unchanged shared payloads."""
     sys.path.insert(0, str(HERE/'installer'))
-    from export_installer import export_installer, plain
-    source = plain(Path(source).resolve())
-    manifest = read(source/'InstallManifest.json')
+    from export_installer import (export_installer, plain, REQUIRED, OPTIONAL, PACKAGE,
+                                  DNA_REQUIRED, DNA_PREPARED, DNA_COMPANION)
+    source = plain(Path(source).absolute()).resolve()
+    manifest = read(plain(source/'InstallManifest.json'))
     if manifest.get('containerProfile') != PROFILE:
         raise ValueError('Prepare outfits again before uninstalling this older output.')
-    metadata = read(plain(source/PREPARED))
-    if metadata.get('schemaVersion') != 1 or not isinstance(metadata.get('outfits'), dict):
+    dna = manifest.get('cnsMode') == 'dna'
+    allowed = DNA_REQUIRED if dna else REQUIRED | OPTIONAL
+    prepared_path = DNA_PREPARED if dna else PREPARED
+    metadata = read(plain(source/prepared_path))
+    if not isinstance(metadata, dict) or metadata.get('schemaVersion') != 1 or not isinstance(metadata.get('outfits'), dict):
         raise ValueError('Prepared outfit metadata is invalid; nothing was removed.')
-    metadata['outfits'] = {key: value for key, value in metadata['outfits'].items() if key not in ids}
+    if dna:
+        companion = checked_companion(metadata, plain(source/DNA_COMPANION).read_bytes())
+        _sources(metadata)
+        removed = {value for key, value in metadata['dnaIds'].items() if key in ids}
+        companion = [row for row in companion if row['UniqueFitID'] not in removed]
+        companion_bytes = (json.dumps(companion, indent=2, ensure_ascii=False, allow_nan=False) + '\n').encode('utf-8')
+        metadata['dnaCompanionSha256'] = sha256(companion_bytes).hexdigest()
+    fields = ('outfits', 'dnaIds', 'dnaSourceMap') if dna else ('outfits',)
+    for field in fields:
+        metadata[field] = {key: value for key, value in metadata[field].items() if key not in ids}
+    if dna:
+        manifest['dnaSources'] = _sources(metadata)
     staging = destination.parent/(destination.name+'-payload')
     staging.mkdir(parents=True)
     rows = []
     for row in manifest['files']:
         relative = row['relativePath']
-        # Validate the source manifest through the exporter before mutating it.
-        # Copy only its narrow allowlist; no arbitrary game files are collected.
-        from export_installer import REQUIRED, OPTIONAL, PACKAGE
-        if relative not in REQUIRED | OPTIONAL and not PACKAGE.fullmatch(relative):
+        if relative not in allowed and not PACKAGE.fullmatch(relative):
             raise ValueError('Unsupported uninstall payload path.')
         original = plain(source/relative)
-        if sha256(original.read_bytes()).hexdigest() != row['sha256']:
+        if file_hash(original) != row['sha256']:
             raise ValueError('Prepared payload changed. Prepare again before uninstalling.')
         if PACKAGE.fullmatch(relative) and not metadata['outfits']:
             continue
         target = staging/relative;target.parent.mkdir(parents=True, exist_ok=True)
-        if relative == PREPARED:
+        if relative == prepared_path:
             write(target, metadata)
+        elif dna and relative == DNA_COMPANION:
+            target.write_bytes(companion_bytes)
         else:
             shutil.copyfile(original, target)
-        rows.append(dict(relativePath=relative, sha256=sha256(target.read_bytes()).hexdigest()))
+        digest = file_hash(target)
+        if relative not in (prepared_path, DNA_COMPANION) and digest != row['sha256']:
+            raise ValueError('Copied payload changed during uninstall. Previous output kept.')
+        rows.append(dict(relativePath=relative, sha256=digest))
     manifest['files'] = rows
     manifest['removeAllPrepared'] = not bool(metadata['outfits'])
     if source_cns is not None:
@@ -96,36 +148,44 @@ def filter_bundle(source, destination, ids, source_cns=None):
     return metadata
 
 
-def installed_bundle(game, destination):
+def installed_bundle(game, destination, mode=None):
     """Snapshot only this mod's helper files and owned package triplets."""
-    from cns_compat import integrate_installed
     sys.path.insert(0, str(HERE/'installer'))
-    from export_installer import plain, PACKAGE
-    game = plain(Path(game).resolve())
-    live = game/(SCRIPTS+'main.lua')
-    raw = plain(live).read_bytes();integrate_installed(raw)
+    from export_installer import plain, PACKAGE, DNA_REQUIRED, DNA_PREPARED
+    game = plain(Path(game).absolute()).resolve()
+    dna = (mode or dependency_check.mode(game/'SB/Content/Paks')) == 'dna'
+    if dna:
+        live = plain(game/DNA_PLUGIN)
+        paths = [game/name for name in sorted(DNA_REQUIRED)]
+    else:
+        from cns_compat import integrate_installed
+        live = plain(game/(SCRIPTS+'main.lua'))
+        integrate_installed(live.read_bytes())
+        paths = [game/(SCRIPTS+name) for name in ('main.lua', 'OutfitReversal/Init.lua', 'OutfitReversal/MetadataBridge.lua', 'OutfitReversal/Prepared.json')]
+        accessory = game/(SCRIPTS+'OutfitReversal/AccessoryLink.lua')
+        if accessory.is_file():paths.append(accessory)
     rows = []
-    paths = [game/(SCRIPTS+name) for name in ('main.lua', 'OutfitReversal/Init.lua', 'OutfitReversal/MetadataBridge.lua', 'OutfitReversal/Prepared.json')]
-    accessory=game/(SCRIPTS+'OutfitReversal/AccessoryLink.lua')
-    if accessory.is_file():paths.append(accessory)
-    packages = game/'SB/Content/Paks/~mods/OutfitReversalPrepared'
+    packages = plain(game/'SB/Content/Paks/~mods/OutfitReversalPrepared')
     if packages.is_dir():
         paths += [path for path in packages.iterdir() if PACKAGE.fullmatch(path.relative_to(game).as_posix())]
     for path in paths:
         relative = path.relative_to(game).as_posix()
         target = destination/relative;target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(plain(path), target)
-        rows.append(dict(relativePath=relative, sha256=sha256(target.read_bytes()).hexdigest()))
-    write(destination/'InstallManifest.json', dict(schemaVersion=1, containerProfile=PROFILE,
-        sourceCnsMainSha256=sha256(raw).hexdigest(), files=rows))
-    return read(destination/PREPARED)
+        rows.append(dict(relativePath=relative, sha256=file_hash(target)))
+    metadata = read(destination/(DNA_PREPARED if dna else PREPARED))
+    manifest = dict(schemaVersion=1, containerProfile=PROFILE, sourceCnsMainSha256=file_hash(live), files=rows)
+    if dna:
+        manifest.update(cnsMode='dna', dnaSources=_sources(metadata))
+    write(destination/'InstallManifest.json', manifest)
+    return metadata
 
 
 def uninstall(settings, output, candidate, ids, records, issues, inventory_writer):
     """Stage first, then commit local changes with rollback if installation fails.
 
     Shared triplets remain byte-identical while any outfit still references them.
-    The final removal installs empty metadata and backs up/removes owned triplets.
+    The final removal clears the active metadata and backs up/removes owned triplets.
     """
     output = Path(output).resolve()
     ids = set(ids)
@@ -139,16 +199,33 @@ def uninstall(settings, output, candidate, ids, records, issues, inventory_write
     source = delivery/'Assets'
     if not source.is_dir():
         raise ValueError('The previous installer output is missing. Prepare outfits again before uninstalling.')
-    print('UNINSTALL: checking selected choices and staging backups.', flush=True)
-    candidate.remove(ids)
-    filter_bundle(source, run/'Install', ids)
-    game = Path(settings['pakRoot']).parents[2]
-    installed_path = game/PREPARED
+    sys.path.insert(0, str(HERE/'installer'))
+    from export_installer import plain, DNA_PREPARED, DNA_COMPANION
+    game = plain(Path(settings['pakRoot']).absolute()).resolve().parents[2]
+    mode = dependency_check.mode(settings['pakRoot'])
+    dna = mode == 'dna'
+    staged = read(plain(source/'InstallManifest.json'))
+    if (staged.get('cnsMode') == 'dna') != dna:
+        raise ValueError('The saved installer targets another CNS version. Rebuild your saved colours for the current CNS version before uninstalling.')
+    installed_path = plain(game/(DNA_PREPARED if dna else PREPARED))
+    has_metadata = plain(game/DNA_PREPARED).is_file()
+    has_companion = plain(game/DNA_COMPANION).is_file()
+    if not dna and (has_metadata or has_companion):
+        raise ValueError('Installed colours belong to DNA. Install your rebuilt CNS 2.2 colours before using Uninstall selected.')
+    if dna and has_metadata != has_companion:
+        raise ValueError('Generated CNS files are incomplete. Check your companion and Prepared.json backups before uninstalling.')
     installed = read(installed_path) if installed_path.is_file() else {'outfits': {}}
-    game_changes = bool(ids.intersection(installed.get('outfits', {})))
+    if not isinstance(installed, dict) or not isinstance(installed.get('outfits'), dict):
+        raise ValueError('Installed colour records cannot be read. Check your backups before removing any choices.')
+    game_changes = bool(ids.intersection(installed['outfits']))
+    print('UNINSTALL: checking selected choices and staging backups.', flush=True)
+    filter_bundle(source, run/'Install', ids)
     if game_changes:
-        installed_bundle(game, run/'InstalledBefore')
+        if dependency_check.require_mode(settings['pakRoot']) != mode:
+            raise ValueError('CNS changed while uninstalling. Scan again.')
+        installed_bundle(game, run/'InstalledBefore', mode)
         filter_bundle(run/'InstalledBefore', run/'GameInstall', ids)
+    candidate.remove(ids)
     before = run/'LocalBefore';before.mkdir()
     # Exact local bytes for rollback; never collect unrelated files or assets.
     paths = [output/'Library/index.json', output/'Prepared.json', output/'inventory.json']
@@ -170,12 +247,15 @@ def uninstall(settings, output, candidate, ids, records, issues, inventory_write
         if game_changes:
             print('UNINSTALL: removing selected colour choices from the game; keeping other installed choices unchanged.', flush=True)
             shell = settings.get('powershell') or str(HERE/'Runtime/PowerShell/pwsh.exe')
-            result = subprocess.run([shell, '-NoProfile', '-File', str(run/'GameInstall/Assets/Install-Prepared.ps1'),
+            # Use the same child-process setting as InstallPrepared.exe for
+            # the bundled unsigned script. No persistent policy changes.
+            result = subprocess.run([shell, '-NoProfile', '-ExecutionPolicy', 'Bypass',
+                '-File', str(run/'GameInstall/Assets/Install-Prepared.ps1'),
                 '-GameRoot', str(game), '-BackupRoot', str(output/'InstallerBackups')],
                 capture_output=True, text=True, encoding='utf-8', errors='replace',
                 creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
             if result.returncode:
-                print(result.stdout+result.stderr, flush=True)
+                _report_process(result)
                 raise ValueError('Uninstall did not complete. Previous preparations were restored; see the process log.')
     except BaseException:
         if promoted:
@@ -191,7 +271,7 @@ def uninstall(settings, output, candidate, ids, records, issues, inventory_write
             candidate.library.state = previous_state;candidate.library._base_digest = previous_digest
         raise
     if result is not None:
-        print(result.stdout+result.stderr, flush=True)
+        _report_process(result)
         try:
             (run/'install.log').write_text(result.stdout+result.stderr, encoding='utf-8')
         except OSError:

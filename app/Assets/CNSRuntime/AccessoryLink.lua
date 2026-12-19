@@ -81,7 +81,7 @@ function Module.new(options)
     options = options or {}
     local api, index, targets, classes = {}, {}, {}, {}
     local bodies, selections = {}, {}
-    local timerPending, gamePending, started, tickNumber = false, false, false, 0
+    local pending, useDirect, started, tickNumber = nil, false, false, 0
     local PROBE_LIMIT = 8
     local function log(message) if options.log then options.log(message) end end
     local prepared = options.prepared
@@ -308,31 +308,59 @@ function Module.new(options)
             if not update(target) then targets[key] = nil end
         end
     end
-    -- One-shot delayed jobs are rearmed only while there is actual work. A
-    -- callback already queued when selection changes checks plain Lua state and
-    -- exits without touching UObjects if the target has been removed.
+    local function hasLegacyTimers()
+        return type(ExecuteWithDelay) == "function" and type(ExecuteInGameThread) == "function"
+    end
+    local function activeHandle(handle)
+        if type(handle) ~= "number" or handle <= 0 or handle % 1 ~= 0 then return false end
+        local check = IsDelayedActionActive or IsValidDelayedActionHandle
+        if type(check) ~= "function" then return true end
+        local ok, active = pcall(check, handle)
+        return ok and active == true
+    end
+    -- One pending stage at a time. A rejected timer can still fire late, so
+    -- only the current callback may touch targets or rearm the next stage.
+    local function queue(submit, action, delay, validate)
+        local function once()
+            if pending ~= once then return end
+            pending = nil
+            if next(targets) then action() end
+        end
+        pending = once
+        local ok, result
+        if delay then ok, result = pcall(submit, delay, once)
+        else ok, result = pcall(submit, once) end
+        if pending ~= once then return true end
+        -- The older delay and dispatch functions return no handle on success.
+        if ok and result ~= false and (not validate or validate(result)) then return true end
+        pending = nil
+        return false
+    end
     local schedule
+    local function gameTick()
+        if not pcall(api.Tick) then
+            for _, target in pairs(targets) do pcall(clear, target) end
+            targets = {}; log("Auxiliary colour linking stopped after an unavailable runtime operation.")
+            return
+        end
+        schedule()
+    end
+    local function dispatch()
+        -- This callback runs off the game thread. Never read a UObject here.
+        queue(ExecuteInGameThread, gameTick)
+    end
     schedule = function()
-        if not started or timerPending or gamePending or not next(targets) then return end
-        timerPending = true
-        local ok = pcall(ExecuteWithDelay, 1000, function()
-            timerPending = false
-            if not next(targets) then return end
-            gamePending = true
-            local queued = pcall(ExecuteInGameThread, function()
-                gamePending = false
-                if not next(targets) then return end
-                local success = pcall(api.Tick)
-                if not success then
-                    for _, target in pairs(targets) do pcall(clear, target) end
-                    targets = {}; log("Auxiliary colour linking stopped after an unavailable runtime operation.")
-                    return
-                end
-                schedule()
-            end)
-            if not queued then gamePending = false end
-        end)
-        if not ok then timerPending = false end
+        if not started or pending or not next(targets) then return end
+        if useDirect then
+            if queue(ExecuteInGameThreadWithDelay, gameTick, 1000, activeHandle) then return end
+            useDirect = false
+        end
+        if hasLegacyTimers() then
+            queue(ExecuteWithDelay, dispatch, 1000)
+        else
+            started = false
+            log("Auxiliary colour linking unavailable; prepared body colours remain available.")
+        end
     end
     local function arm(characterName, component, expected, requested)
         local key = id(component)
@@ -378,7 +406,8 @@ function Module.new(options)
     end
     function api.Start()
         if started or not next(index) then return end
-        if type(ExecuteWithDelay) ~= "function" or type(ExecuteInGameThread) ~= "function" then
+        useDirect = type(ExecuteInGameThreadWithDelay) == "function"
+        if not useDirect and not hasLegacyTimers() then
             log("Auxiliary colour linking unavailable; prepared body colours remain available."); return
         end
         started = true

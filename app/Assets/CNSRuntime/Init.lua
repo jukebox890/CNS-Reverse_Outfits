@@ -22,5 +22,5 @@ if ok then
     bridge.SelectionChanged = accessory.SelectionChanged
     accessory.Start()
 else log("Auxiliary colour linking could not be loaded; prepared body colours remain available.") end
-log("Outfit Colours bridge 0.4.9; loaded prepared library revision " .. tostring(prepared and prepared.libraryRevision or "unknown") .. ".")
+log("Outfit Colours bridge 0.5.1 loaded prepared library revision " .. tostring(prepared and prepared.libraryRevision or "unknown") .. ".")
 return bridge

@@ -16,19 +16,23 @@ using System.Windows.Forms;
 [assembly: AssemblyProduct("Outfit Colours Prepared Installer")]
 [assembly: AssemblyCompany("")]
 [assembly: AssemblyCopyright("")]
-[assembly: AssemblyVersion("0.4.12.0")]
+[assembly: AssemblyVersion("0.5.1.0")]
 
 internal static class PreparedInstaller
 {
     internal static string Assets { get { return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets"); } }
     internal static string Manifest { get { return Path.Combine(Assets, "InstallManifest.json"); } }
     internal static string Script { get { return Path.Combine(Assets, "Install-Prepared.ps1"); } }
+    const string NativePrefix = "SB/Content/Paks/~mods/OutfitReversalPrepared/";
+    const string NativeMetadata = NativePrefix + "Prepared.json";
+    const string NativeOutfits = NativePrefix + "OutfitColours.dekcns.json";
     internal static string Shell { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "WindowsPowerShell", "v1.0", "powershell.exe"); } }
 
     [STAThread]
     private static int Main(string[] args)
     {
         try {
+            if (args.Length > 0) LocalSetup.Utf8Redirects();
             if (args.Length == 1 && (args[0] == "--check" || args[0] == "--check-only")) {
                 CheckBundle();
                 Console.WriteLine("Installer manifest, payload paths and SHA256 hashes passed. No game files were changed.");
@@ -57,16 +61,24 @@ internal static class PreparedInstaller
         AssertPlainPath(Script);
         if (!File.Exists(Manifest) || !File.Exists(Script)) throw new FileNotFoundException("Installer files are missing. Extract the entire download and keep Assets beside InstallPrepared.exe.");
         if (!File.Exists(Shell)) throw new FileNotFoundException("Windows PowerShell is unavailable on this computer.");
-        var serializer = new JavaScriptSerializer { MaxJsonLength = 16 * 1024 * 1024, RecursionLimit = 100 };
+        var serializer = new JavaScriptSerializer { MaxJsonLength = 64 * 1024 * 1024, RecursionLimit = 100 };
         var data = serializer.DeserializeObject(File.ReadAllText(Manifest, Encoding.UTF8)) as Dictionary<string, object>;
         if(data==null||!data.ContainsKey("containerProfile")||Convert.ToString(data["containerProfile"])!="stellarblade-initial-single-export-v1")throw new InvalidDataException("Prepare outfits again with version 0.4.2 or newer before installing this output.");
         if (data == null || !data.ContainsKey("schemaVersion") || !(data["schemaVersion"] is int) || (int)data["schemaVersion"] != 1 || !data.ContainsKey("files")) throw new InvalidDataException("The install manifest is unsupported.");
         var rows = data["files"] as object[];
         if (rows == null) throw new InvalidDataException("Manifest files must be an array.");
         const string prefix = "SB/Binaries/Win64/ue4ss/Mods/DekCNS/Scripts/";
-        var required = new HashSet<string>(new[] { prefix + "main.lua", prefix + "OutfitReversal/Init.lua", prefix + "OutfitReversal/MetadataBridge.lua", prefix + "OutfitReversal/Prepared.json" }, StringComparer.Ordinal);
-        var allowed = new HashSet<string>(required, StringComparer.Ordinal) { prefix + "OutfitReversal/AccessoryLink.lua" };
-        var package = new Regex(@"^SB/Content/Paks/~mods/OutfitReversalPrepared/(OutfitReversalPrepared_[0-9]{1,10}_P)\.(pak|ucas|utoc)$", RegexOptions.CultureInvariant);
+        string mode = data.ContainsKey("cnsMode") ? data["cnsMode"] as string : "lua";
+        if (mode != "dna" && mode != "lua" && mode != "legacy" && mode != "ue4ss") throw new InvalidDataException("Unrecognized CNS mode.");
+        bool native = mode == "dna";
+        string metadataFile = native ? NativeMetadata : prefix + "OutfitReversal/Prepared.json";
+        var required = new HashSet<string>(native
+            ? new[] { NativeMetadata, NativeOutfits }
+            : new[] { prefix + "main.lua", prefix + "OutfitReversal/Init.lua", prefix + "OutfitReversal/MetadataBridge.lua", metadataFile }, StringComparer.Ordinal);
+        var allowed = new HashSet<string>(required, StringComparer.Ordinal);
+        if (!native) allowed.Add(prefix + "OutfitReversal/AccessoryLink.lua");
+        var package = new Regex(@"\ASB/Content/Paks/~mods/OutfitReversalPrepared/(OutfitReversalPrepared_[0-9]{1,10}_P)\.(pak|ucas|utoc)\z", RegexOptions.CultureInvariant);
+        string companionHash = null;
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var expectedFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Path.GetFullPath(Manifest), Path.GetFullPath(Script) };
         var groups = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
@@ -90,6 +102,7 @@ internal static class PreparedInstaller
                 if (!actual.Equals(digest, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("Prepared payload checksum failed: " + relative);
             }
             expectedFiles.Add(path);
+            if (relative == NativeOutfits) companionHash = digest;
             if (match.Success) {
                 HashSet<string> extensions;
                 if (!groups.TryGetValue(match.Groups[1].Value, out extensions)) { extensions = new HashSet<string>(StringComparer.Ordinal); groups.Add(match.Groups[1].Value, extensions); }
@@ -98,13 +111,74 @@ internal static class PreparedInstaller
         }
         foreach (string path in required) if (!seen.Contains(path)) throw new InvalidDataException("A required CNS payload file is missing.");
         bool removeAll=data.ContainsKey("removeAllPrepared") && data["removeAllPrepared"] is bool && (bool)data["removeAllPrepared"];
-        var metadata=serializer.DeserializeObject(File.ReadAllText(Path.Combine(Assets,(prefix+"OutfitReversal/Prepared.json").Replace('/',Path.DirectorySeparatorChar)),Encoding.UTF8)) as Dictionary<string,object>;
+        var metadata=serializer.DeserializeObject(File.ReadAllText(Path.Combine(Assets,metadataFile.Replace('/',Path.DirectorySeparatorChar)),Encoding.UTF8)) as Dictionary<string,object>;
         var choices=metadata!=null && metadata.ContainsKey("outfits")?metadata["outfits"] as Dictionary<string,object>:null;
+        if (native) CheckNative(data, metadata, choices, removeAll, companionHash, serializer);
         bool emptyRemoval=removeAll && choices!=null && choices.Count==0 && metadata.ContainsKey("schemaVersion") && Convert.ToInt32(metadata["schemaVersion"])==1 && groups.Count==0;
         if((removeAll && !emptyRemoval) || (groups.Count==0 && !emptyRemoval)) throw new InvalidDataException("No prepared package triplet or validated empty uninstall is present.");
         foreach (var group in groups.Values) if (!group.SetEquals(new[] { "pak", "ucas", "utoc" })) throw new InvalidDataException("A prepared package triplet is incomplete.");
         AssertPayloadTree(Assets, expectedFiles);
         return "";
+    }
+
+    static void CheckNative(Dictionary<string,object> manifest, Dictionary<string,object> metadata,
+        Dictionary<string,object> choices, bool removeAll, string companionHash, JavaScriptSerializer serializer)
+    {
+        object field;
+        if (!manifest.TryGetValue("sourceCnsMainSha256", out field) || !Regex.IsMatch(field as string ?? "", @"\A[0-9a-fA-F]{64}\z"))
+            throw new InvalidDataException("Missing CNS plugin checksum.");
+        var sources = manifest.TryGetValue("dnaSources", out field) ? field as object[] : null;
+        if (sources == null || (sources.Length == 0) != removeAll) throw new InvalidDataException("Invalid DNA source list.");
+        var sourcePaths = new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+        foreach (object value in sources) {
+            var source = value as Dictionary<string,object>;
+            string path = source != null && source.TryGetValue("relativePath", out field) ? field as string : null;
+            if (String.IsNullOrEmpty(path) || !path.StartsWith("SB/Content/Paks/~mods/", StringComparison.OrdinalIgnoreCase)
+                || !path.EndsWith(".dekcns.json", StringComparison.OrdinalIgnoreCase) || path.StartsWith(NativePrefix, StringComparison.OrdinalIgnoreCase)
+                || Regex.IsMatch(path, @"[\\:\x00-\x1f]") || sourcePaths.ContainsKey(path) || !source.TryGetValue("sha256", out field)
+                || !Regex.IsMatch(field as string ?? "", @"\A[0-9a-fA-F]{64}\z"))
+                throw new InvalidDataException("Invalid or duplicate DNA source reference.");
+            foreach (string part in path.Split('/')) {
+                if (part.Length == 0 || part.EndsWith(".") || part.EndsWith(" ")) throw new InvalidDataException("Invalid DNA source path.");
+            }
+            sourcePaths.Add(path, (string)field);
+        }
+        if (choices == null || (choices.Count == 0) != removeAll || !metadata.TryGetValue("schemaVersion", out field)
+            || !(field is int) || (int)field != 1 || !metadata.TryGetValue("dnaCompanionSha256", out field)
+            || !String.Equals(field as string, companionHash, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("The generated CNS file does not match the saved preparations.");
+        var ids = metadata.TryGetValue("dnaIds", out field) ? field as Dictionary<string,object> : null;
+        var map = metadata.TryGetValue("dnaSourceMap", out field) ? field as Dictionary<string,object> : null;
+        var outfits = serializer.DeserializeObject(File.ReadAllText(Path.Combine(Assets, NativeOutfits), Encoding.UTF8)) as object[];
+        if (ids == null || outfits == null || map == null || ids.Count != choices.Count || ids.Count != outfits.Length || ids.Count != map.Count)
+            throw new InvalidDataException("Incorrect number of generated outfits.");
+        var mapped = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var pair in map) {
+            var source = pair.Value as Dictionary<string,object>;
+            string path = source != null && source.TryGetValue("relativePath", out field) ? field as string : null;
+            string digest;
+            if (!ids.ContainsKey(pair.Key) || path == null || !sourcePaths.TryGetValue(path, out digest)
+                || !source.TryGetValue("sha256", out field) || !String.Equals(digest, field as string, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("The generated outfit source paths do not match the manifest.");
+            mapped.Add(path);
+        }
+        if (mapped.Count != sourcePaths.Count) throw new InvalidDataException("Unexpected source paths in the manifest.");
+        var expected = new HashSet<string>(StringComparer.Ordinal);
+        using (var algorithm = SHA256.Create()) {
+            foreach (var pair in ids) {
+                string id = "OC_" + BitConverter.ToString(algorithm.ComputeHash(Encoding.UTF8.GetBytes(pair.Key))).Replace("-", "").Substring(0, 24).ToLowerInvariant();
+                if (String.IsNullOrEmpty(pair.Key) || !choices.ContainsKey(pair.Key) || (pair.Value as string) != id || !expected.Add(id))
+                    throw new InvalidDataException("Inconsistent generated outfit IDs.");
+            }
+        }
+        foreach (object value in outfits) {
+            var row = value as Dictionary<string,object>;
+            var variants = row != null && row.TryGetValue("OutfitDatas", out field) ? field as object[] : null;
+            var labels = row != null && row.TryGetValue("OutfitNames", out field) ? field as object[] : null;
+            if (variants == null || variants.Length == 0 || labels == null || variants.Length != labels.Length
+                || !row.TryGetValue("UniqueFitID", out field) || !expected.Remove(field as string))
+                throw new InvalidDataException("Invalid generated CNS outfit or missing variant names.");
+        }
     }
 
     private static void AssertPlainPath(string path)
@@ -144,7 +218,8 @@ internal static class PreparedInstaller
             FileName = Shell,
             Arguments = "-NoProfile -ExecutionPolicy Bypass -File " + Quote(Script) + " -ManifestPath " + Quote(Manifest) + " -GameRoot " + Quote(Path.GetFullPath(gameRoot)),
             WorkingDirectory = Assets, UseShellExecute = false, CreateNoWindow = true,
-            RedirectStandardOutput = true, RedirectStandardError = true
+            RedirectStandardOutput = true, RedirectStandardError = true,
+            StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8
         };
         using (var process = new Process { StartInfo = start }) {
             process.OutputDataReceived += delegate(object sender, DataReceivedEventArgs e) { if (e.Data != null) log(e.Data); };
@@ -172,10 +247,10 @@ internal sealed class InstallerForm : Form
     internal InstallerForm(string chosen=null)
     {
         Icon = AppIcon.Load();
-        Text = "Outfit Colours â€” Install prepared outfits"; ClientSize = new Size(760, 440); MinimumSize = new Size(776, 479);
-        var instructions = new Label { Left = 16, Top = 15, Width = 725, Height = 40, Text = "Close Stellar Blade. Choose its main folder, then click Install. Existing files are backed up; package conflicts are checked before replacement." };
+        Text = "Outfit Colours - Install prepared outfits"; ClientSize = new Size(760, 440); MinimumSize = new Size(776, 479);
+        var instructions = new Label { Left = 16, Top = 15, Width = 725, Height = 40, Text = "Close Stellar Blade. Choose its main folder, then click Install. The installer checks package conflicts and backs up affected files." };
         target.SetBounds(16, 62, 625, 24); target.Text = chosen??PreparedInstaller.DefaultGameRoot();
-        browse.SetBounds(650, 60, 94, 27); browse.Text = "Browseâ€¦";
+        browse.SetBounds(650, 60, 94, 27); browse.Text = "Browse...";
         browse.Click += delegate { using (var dialog = new FolderBrowserDialog { Description = "Choose the Stellar Blade folder containing SB", SelectedPath = target.Text }) { if (dialog.ShowDialog(this) == DialogResult.OK) target.Text = dialog.SelectedPath; } };
         install.SetBounds(16, 103, 125, 32); install.Text = "Install"; install.Click += BeginInstall;
         status.SetBounds(155, 111, 585, 25); status.Text = "Ready. Nothing has been installed.";
@@ -188,11 +263,11 @@ internal sealed class InstallerForm : Form
     {
         if (running) return;
         string folder = target.Text.Trim();
-        running = true; install.Enabled = browse.Enabled = target.Enabled = false; status.ForeColor = Color.Black; status.Text = "Installing and checking packagesâ€¦";
+        running = true; install.Enabled = browse.Enabled = target.Enabled = false; status.ForeColor = Color.Black; status.Text = "Installing and checking packages...";
         try {
             int exit = await Task.Run(() => PreparedInstaller.Install(folder, Append));
-            if (exit != 0) throw new InvalidOperationException("Installation did not complete. See the details below; the installer attempts to restore files changed during a failed installation.");
-            status.ForeColor = Color.DarkGreen; status.Text = "Installation complete. You can start the game.";
+            if (exit != 0) throw new InvalidOperationException("Installation did not complete. Review the recovery details below.");
+            status.ForeColor = Color.DarkGreen; status.Text = Directory.Exists(Path.Combine(folder, "SB", "DNA", "Mods", "DekCNS")) ? "Installed. In CNS, open [Colours] and use its variant arrows." : "Installation complete. You can start the game.";
         } catch (Exception error) { status.ForeColor = Color.DarkRed; status.Text = "Installation failed. See details below."; Append(error.Message); }
         finally { running = false; install.Enabled = browse.Enabled = target.Enabled = true; }
     }

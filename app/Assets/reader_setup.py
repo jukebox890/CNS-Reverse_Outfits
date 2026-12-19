@@ -11,6 +11,7 @@ import struct
 import urllib.request
 import zipfile
 import zlib
+from uuid import uuid4
 
 URL = 'https://github.com/4sval/FModel/releases/download/aug-2026/FModel.zip'
 SHA256 = 'ce1995fbc876cd0d0f54d3f7af5babc0e949d87fe4c4f2fada55c6e1e062eacc'
@@ -112,14 +113,26 @@ def ensure_reader(settings, output):
     except (OSError, ValueError, KeyError, TypeError):
         pass
     if not valid:
-        archive = Path(settings.get('readerArchive') or Path(output)/'ReaderCache'/'FModel.zip')
-        if not archive.is_file():
+        custom = settings.get('readerArchive')
+        archive = Path(custom or Path(output)/'ReaderCache'/'FModel.zip')
+        # A previous interrupted download can leave an unusable cache entry.
+        # Replace only the tool's cache and only after verifying a new download.
+        if not archive.is_file() or (not custom and hashlib.sha256(archive.read_bytes()).hexdigest() != SHA256):
             archive.parent.mkdir(parents=True,exist_ok=True)
             print('Setting up the asset reader from the official FModel release (first preparation only).',flush=True)
             request = urllib.request.Request(URL,headers={'User-Agent':'OutfitColours-Preparer'})
-            with urllib.request.urlopen(request,timeout=120) as response, archive.open('wb') as target:
-                while block := response.read(1024*1024):
-                    target.write(block)
+            temporary = archive.with_name(archive.name+'.'+uuid4().hex+'.part')
+            try:
+                digest = hashlib.sha256()
+                with urllib.request.urlopen(request,timeout=120) as response, temporary.open('xb') as target:
+                    while block := response.read(1024*1024):
+                        digest.update(block)
+                        target.write(block)
+                if digest.hexdigest() != SHA256:
+                    raise ValueError('Asset reader download is incomplete or differs from the pinned release. Check the connection and try again.')
+                temporary.replace(archive)
+            finally:
+                temporary.unlink(missing_ok=True)
         extract_reader(archive,folder)
     settings['libraries'] = str(folder.resolve())
     settings['nativeRoot'] = str(folder.resolve())
